@@ -1,0 +1,3550 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Orb Pop — Classic Ball Shooter</title>
+  <meta name="description" content="An offline arcade ball-shooting puzzle game with customizable themes and designs." />
+  <meta name="theme-color" content="#0f172a" id="meta-theme-color" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Orb Pop" />
+  <link rel="icon" type="image/svg+xml" id="app-favicon" href="" />
+  <link rel="apple-touch-icon" id="app-apple-icon" href="" />
+  <style>
+    :root {
+      --bg-page: #090d16;
+      --bg-surface: #111827;
+      --bg-elevated: #1b2436;
+      --bg-canvas: #0c1220;
+      --border: rgba(148, 163, 184, 0.16);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --accent: #38bdf8;
+      --accent-text: #082f49;
+      --danger: #e11d48;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    h1, h2, h3, h4 {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+    }
+
+    p { margin: 0; }
+
+    button, input {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+    }
+
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .hidden { display: none !important; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* ================= GAME VIEW ================= */
+    #game-view {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .game-hud {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 18px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+    }
+
+    .hud-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .hud-brand-text { min-width: 0; }
+
+    .hud-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hud-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .score-box {
+      text-align: right;
+      margin-right: 6px;
+    }
+
+    .score-label {
+      display: block;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .score-val {
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .icon-btn {
+      min-width: 40px;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      transition: transform 140ms ease, opacity 140ms ease;
+    }
+
+    .icon-btn:active { transform: scale(0.95); }
+
+    .game-stage-wrap {
+      flex: 1;
+      width: 100%;
+      max-width: 440px;
+      margin: 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .game-canvas-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 420 / 610;
+      max-height: calc(100dvh - 142px);
+      border-radius: 24px;
+      overflow: hidden;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.36);
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .shot-pips {
+      position: absolute;
+      bottom: 12px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .shot-pip {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: opacity 150ms ease;
+    }
+
+    .shot-pip.dim {
+      background: var(--text-secondary);
+      opacity: 0.25;
+    }
+
+    .game-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .game-overlay-card {
+      width: 100%;
+      max-width: 290px;
+      border-radius: 20px;
+      padding: 24px;
+      text-align: center;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
+    }
+
+    .game-overlay-card h2 { font-size: 20px; font-weight: 800; }
+    .game-overlay-card p { margin-top: 6px; font-size: 14px; color: var(--text-secondary); }
+
+    .game-footer {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .swap-link {
+      font-weight: 600;
+      color: var(--text-primary);
+      padding: 4px 8px;
+    }
+    .swap-link:hover { text-decoration: underline; }
+
+    /* ================= BUTTONS & CONTROLS ================= */
+    .btn-primary {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      background: var(--accent);
+      color: var(--accent-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 140ms ease, opacity 140ms ease;
+    }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-secondary {
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-danger {
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--danger);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    /* ================= MODALS ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    @media (min-width: 640px) {
+      .modal-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-height: 90dvh;
+      overflow-y: auto;
+      border-radius: 24px 24px 0 0;
+      padding: 20px 20px max(20px, env(safe-area-inset-bottom));
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+
+    @media (min-width: 640px) {
+      .modal-sheet {
+        max-width: 450px;
+        border-radius: 24px;
+        padding: 24px;
+      }
+      .modal-sheet.wide { max-width: 500px; }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-title { font-size: 16px; font-weight: 700; }
+    .modal-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+    .section-block { margin-top: 18px; }
+    .section-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .choice-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 8px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: transparent;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .choice-card.active {
+      background: var(--bg-elevated);
+      border-color: var(--accent);
+    }
+
+    .choice-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: transparent;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+      width: 100%;
+    }
+    .choice-row.active {
+      background: var(--bg-elevated);
+      border-color: var(--accent);
+    }
+
+    .settings-group {
+      border-radius: 16px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 500;
+      width: 100%;
+      text-align: left;
+    }
+    .settings-row + .settings-row {
+      border-top: 1px solid var(--border);
+    }
+
+    .switch {
+      width: 44px;
+      height: 24px;
+      border-radius: 999px;
+      padding: 2px;
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-surface);
+      transition: background-color 160ms ease;
+      flex-shrink: 0;
+    }
+    .switch.on {
+      background: var(--accent);
+      justify-content: flex-end;
+    }
+    .switch-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+
+    .version-footer {
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .version-btn {
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: 8px;
+    }
+
+    .onboarding-tip {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      text-align: left;
+    }
+    .onboarding-tip strong { color: var(--text-primary); }
+    .onboarding-hide-btn {
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    /* ================= PIN PAD ================= */
+    .pin-card {
+      width: 100%;
+      max-width: 320px;
+      border-radius: 24px;
+      padding: 22px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      margin: auto;
+    }
+
+    .pin-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 18px 0;
+    }
+
+    .pin-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      border: 1.5px solid var(--text-secondary);
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+    .pin-dot.filled {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .pin-dot.err {
+      border-color: #f43f5e;
+    }
+
+    .pin-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .pin-key {
+      height: 54px;
+      border-radius: 16px;
+      background: var(--bg-elevated);
+      font-size: 20px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 100ms ease;
+    }
+    .pin-key:active { transform: scale(0.94); }
+    .pin-key.ok { font-size: 13px; font-weight: 700; color: var(--accent); }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.32s ease-in-out; }
+
+    /* ================= VAULT GALLERY VIEW ================= */
+    #vault-view {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .vault-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .vault-header-inner {
+      max-width: 1152px;
+      margin: 0 auto;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .vault-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .pill-btn {
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-elevated);
+      white-space: nowrap;
+    }
+    .pill-btn.primary {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+    .pill-btn.outline {
+      background: transparent;
+      border: 1px solid var(--border);
+    }
+
+    .vault-subbar {
+      max-width: 1152px;
+      margin: 0 auto;
+      padding: 0 16px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .seg-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .seg-tab {
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .seg-tab.active {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    .folder-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .folder-tab {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .folder-tab.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    .search-wrap {
+      max-width: 1152px;
+      margin: 0 auto;
+      padding: 0 16px 10px;
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+    }
+    .search-box input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-size: 14px;
+    }
+
+    .notice-banner {
+      max-width: 1152px;
+      width: calc(100% - 24px);
+      margin: 12px auto 0;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .vault-main {
+      flex: 1;
+      max-width: 1152px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 12px 8px 96px;
+    }
+    @media (min-width: 640px) {
+      .vault-main { padding: 14px 16px 96px; }
+    }
+
+    .empty-vault-card {
+      max-width: 460px;
+      margin: 32px auto;
+      padding: 36px 24px;
+      border-radius: 24px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+    }
+    @media (min-width: 640px) {
+      .gallery-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    }
+    @media (min-width: 768px) {
+      .gallery-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    }
+    @media (min-width: 1024px) {
+      .gallery-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    }
+
+    .grid-tile {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--bg-elevated);
+      text-align: left;
+    }
+
+    .grid-tile img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 180ms ease, opacity 180ms ease;
+    }
+    .grid-tile.selected img {
+      transform: scale(0.9);
+      opacity: 0.78;
+    }
+
+    .tile-doc {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      text-align: center;
+      gap: 6px;
+    }
+
+    .tile-doc-name {
+      font-size: 11px;
+      font-weight: 500;
+      word-break: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .video-badge {
+      position: absolute;
+      bottom: 6px;
+      right: 6px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.72);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .fav-badge {
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      color: #f43f5e;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+    }
+
+    .select-check {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 2px solid #ffffff;
+      background: rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-text);
+    }
+    .grid-tile.selected .select-check {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .batch-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 35;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+    }
+    .batch-bar-inner {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      pointer-events: none;
+    }
+    .drop-box {
+      padding: 32px;
+      border-radius: 24px;
+      background: var(--bg-surface);
+      border: 2px dashed var(--accent);
+      text-align: center;
+    }
+
+    /* ================= LIGHTBOX ================= */
+    #lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      background: rgba(5, 7, 12, 0.98);
+      color: #f8fafc;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .lb-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.82), rgba(0,0,0,0));
+      z-index: 20;
+      transition: opacity 180ms ease;
+    }
+
+    .lb-title-wrap {
+      min-width: 0;
+      text-align: center;
+    }
+    .lb-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 52vw;
+    }
+    .lb-meta {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+
+    .lb-stage {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: pan-y;
+    }
+
+    .lb-slide {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 16px;
+    }
+
+    .lb-nav-arrow {
+      display: none;
+      position: absolute;
+      z-index: 20;
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.52);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      align-items: center;
+      justify-content: center;
+    }
+    @media (min-width: 768px) {
+      .lb-nav-arrow { display: inline-flex; }
+    }
+    .lb-nav-arrow.prev { left: 16px; }
+    .lb-nav-arrow.next { right: 16px; }
+
+    .lb-img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 8px;
+      transition: transform 180ms ease;
+    }
+
+    .lb-video-wrap {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .lb-video {
+      width: 100%;
+      max-height: 68dvh;
+      border-radius: 12px;
+      background: #000000;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    .lb-video-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .lb-ghost-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+
+    .lb-pdf-wrap {
+      width: 100%;
+      max-width: 900px;
+      height: 72dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px;
+      border-radius: 16px;
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .lb-pdf-wrap iframe {
+      width: 100%;
+      flex: 1;
+      border: none;
+      border-radius: 10px;
+      background: #ffffff;
+    }
+
+    .lb-text-wrap {
+      width: 100%;
+      max-width: 780px;
+      max-height: 72dvh;
+      overflow: auto;
+      padding: 18px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      text-align: left;
+    }
+    .lb-text-wrap pre {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #f1f5f9;
+    }
+
+    .lb-doc-card {
+      width: 100%;
+      max-width: 360px;
+      padding: 24px;
+      border-radius: 20px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      text-align: center;
+    }
+
+    .lb-info-pop {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 30;
+      width: 260px;
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .lb-bottom {
+      background: linear-gradient(to top, rgba(0,0,0,0.92), rgba(0,0,0,0.72), rgba(0,0,0,0));
+      padding-top: 10px;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+      z-index: 20;
+      transition: opacity 180ms ease;
+    }
+
+    .lb-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 0 16px 10px;
+    }
+    .lb-strip::-webkit-scrollbar, .seg-tabs::-webkit-scrollbar, .folder-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .lb-thumb {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 2px solid transparent;
+      opacity: 0.58;
+      background: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lb-thumb.active {
+      width: 46px;
+      height: 46px;
+      border-color: #ffffff;
+      opacity: 1;
+    }
+    .lb-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .lb-toolbar {
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 4px 16px 0;
+    }
+
+    .lb-tool-btn {
+      min-height: 44px;
+      padding: 0 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 500;
+      color: #e2e8f0;
+    }
+    .lb-tool-btn.sky { color: #7dd3fc; }
+    .lb-tool-btn.rose { color: #fb7185; }
+
+    .chrome-hidden {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    .input-field {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: transparent;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .checkbox-card {
+      margin-top: 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 1. PLAYABLE BALL SHOOTER GAME ==================== -->
+  <div id="game-view">
+    <header class="game-hud">
+      <div class="hud-brand">
+        <div id="hud-icon-slot" style="width:36px;height:36px;border-radius:10px;overflow:hidden;flex-shrink:0;"></div>
+        <div class="hud-brand-text">
+          <h1 class="hud-title">Orb Pop</h1>
+          <p class="hud-sub tabular-nums" id="hud-record">Lvl 1 · Best 0</p>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <div class="score-box">
+          <span class="score-label">Score</span>
+          <span class="score-val tabular-nums" id="hud-score">0</span>
+        </div>
+        <button type="button" class="icon-btn" id="btn-sound" aria-label="Toggle sound"></button>
+        <button type="button" class="icon-btn" id="btn-restart" aria-label="Restart game"></button>
+        <button type="button" class="icon-btn" id="btn-game-settings" aria-label="Game settings"></button>
+      </div>
+    </header>
+
+    <main class="game-stage-wrap">
+      <div class="game-canvas-frame">
+        <canvas id="game-canvas"></canvas>
+        <div class="shot-pips" id="shot-pips"></div>
+
+        <div class="game-overlay hidden" id="game-overlay">
+          <div class="game-overlay-card">
+            <h2 id="overlay-title">Level Cleared</h2>
+            <p class="tabular-nums" id="overlay-score">Score: 0</p>
+            <button type="button" class="btn-primary" id="overlay-action-btn" style="margin-top:18px;">
+              Play Again
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="game-footer">
+      <span>Drag &amp; release to shoot</span>
+      <button type="button" class="swap-link" id="btn-swap">Tap NEXT to swap</button>
+    </footer>
+  </div>
+
+  <!-- ==================== 2. PRIVATE OFFLINE VAULT GALLERY ==================== -->
+  <div id="vault-view" class="hidden">
+    <input type="file" id="vault-file-input" class="hidden" multiple
+      accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.csv,.json,*/*" />
+
+    <header class="vault-header">
+      <div class="vault-header-inner">
+        <div class="hud-brand">
+          <span id="vault-shield-icon" style="color:var(--accent);display:flex;"></span>
+          <div class="hud-brand-text">
+            <h1 class="hud-title" style="font-size:16px;">Private Gallery</h1>
+            <p class="hud-sub tabular-nums" id="vault-stats">0 items · 0 B · Offline</p>
+          </div>
+        </div>
+
+        <div class="vault-actions">
+          <button type="button" class="icon-btn" id="btn-vault-search" aria-label="Search vault"></button>
+          <button type="button" class="pill-btn" id="btn-vault-select"></button>
+          <button type="button" class="pill-btn primary" id="btn-vault-add"></button>
+          <button type="button" class="icon-btn" id="btn-vault-settings" aria-label="Vault settings"></button>
+          <button type="button" class="pill-btn outline" id="btn-vault-lock" title="Lock and return to Orb Pop"></button>
+        </div>
+      </div>
+
+      <div class="search-wrap hidden" id="vault-search-wrap">
+        <div class="search-box">
+          <span id="search-icon-slot" style="color:var(--text-secondary);display:flex;"></span>
+          <input type="text" id="vault-search-input" placeholder="Search by filename or folder..." />
+          <button type="button" id="btn-search-clear" class="hidden" aria-label="Clear search"></button>
+        </div>
+      </div>
+
+      <div class="vault-subbar">
+        <div class="seg-tabs" id="vault-filter-tabs">
+          <button type="button" class="seg-tab active" data-filter="all">All</button>
+          <button type="button" class="seg-tab" data-filter="image">Photos</button>
+          <button type="button" class="seg-tab" data-filter="video">Videos</button>
+          <button type="button" class="seg-tab" data-filter="document">Docs</button>
+          <button type="button" class="seg-tab" data-filter="favorite">Favorites</button>
+        </div>
+        <div class="folder-tabs hidden" id="vault-folder-tabs"></div>
+      </div>
+    </header>
+
+    <div class="drop-overlay hidden" id="drop-overlay">
+      <div class="drop-box">
+        <p style="font-size:16px;font-weight:700;">Drop Photos, Videos, or Documents</p>
+        <p style="font-size:12px;color:var(--text-secondary);margin-top:4px;">Saved directly to local device storage</p>
+      </div>
+    </div>
+
+    <div class="notice-banner hidden" id="vault-notice">
+      <span id="vault-notice-text"></span>
+      <button type="button" id="btn-notice-close" aria-label="Dismiss"></button>
+    </div>
+
+    <main class="vault-main" id="vault-main"></main>
+
+    <div class="batch-bar hidden" id="vault-batch-bar">
+      <div class="batch-bar-inner">
+        <span class="tabular-nums" style="font-size:12px;font-weight:700;" id="batch-count">0 selected</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="pill-btn primary" id="btn-batch-export"></button>
+          <button type="button" class="pill-btn" id="btn-batch-folder"></button>
+          <button type="button" class="btn-danger" id="btn-batch-delete" style="min-height:40px;padding:0 12px;font-size:12px;"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 3. SWIPEABLE GALLERY LIGHTBOX ==================== -->
+  <div id="lightbox" class="hidden">
+    <div class="lb-top" id="lb-top">
+      <button type="button" class="pill-btn" id="lb-close" style="background:rgba(255,255,255,0.12);color:#fff;"></button>
+      <div class="lb-title-wrap">
+        <p class="lb-title" id="lb-title"></p>
+        <p class="lb-meta tabular-nums" id="lb-meta"></p>
+      </div>
+      <div style="display:flex;gap:4px;">
+        <button type="button" class="icon-btn hidden" id="lb-zoom-btn" style="background:rgba(255,255,255,0.12);color:#fff;" aria-label="Toggle zoom"></button>
+        <button type="button" class="icon-btn" id="lb-info-btn" style="background:rgba(255,255,255,0.12);color:#fff;" aria-label="Item info"></button>
+      </div>
+    </div>
+
+    <div class="lb-stage" id="lb-stage">
+      <button type="button" class="lb-nav-arrow prev hidden" id="lb-prev" aria-label="Previous item"></button>
+      <button type="button" class="lb-nav-arrow next hidden" id="lb-next" aria-label="Next item"></button>
+      <div class="lb-slide" id="lb-slide"></div>
+      <div class="lb-info-pop hidden" id="lb-info-pop"></div>
+    </div>
+
+    <div class="lb-bottom" id="lb-bottom">
+      <div class="lb-strip" id="lb-strip"></div>
+      <div class="lb-toolbar">
+        <button type="button" class="lb-tool-btn sky" id="lb-export-btn"></button>
+        <button type="button" class="lb-tool-btn" id="lb-fav-btn"></button>
+        <button type="button" class="lb-tool-btn" id="lb-share-btn"></button>
+        <button type="button" class="lb-tool-btn rose" id="lb-delete-btn"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. GAME SETTINGS MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="game-settings-modal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div id="gs-icon-hold-target" style="width:42px;height:42px;border-radius:12px;overflow:hidden;cursor:pointer;"></div>
+          <div>
+            <h2 class="modal-title">Game Settings</h2>
+            <p class="modal-sub">Customize look, audio &amp; icon</p>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" id="btn-gs-close" aria-label="Close settings"></button>
+      </div>
+
+      <div class="section-block">
+        <p class="section-label">App Icon</p>
+        <div class="grid-4" id="gs-icon-grid"></div>
+      </div>
+
+      <div class="section-block">
+        <p class="section-label">Theme</p>
+        <div class="grid-3" id="gs-theme-grid"></div>
+      </div>
+
+      <div class="section-block">
+        <p class="section-label">Ball Design</p>
+        <div class="grid-2" id="gs-ball-grid"></div>
+      </div>
+
+      <div class="section-block settings-group">
+        <div class="settings-row">
+          <button type="button" id="gs-sound-label" style="display:flex;align-items:center;gap:8px;font-weight:500;">
+            <span id="gs-sound-icon" style="color:var(--accent);display:flex;"></span>
+            <span>Sound Effects</span>
+          </button>
+          <button type="button" class="switch" id="gs-sound-switch" role="switch" aria-checked="true">
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
+        <div class="settings-row">
+          <span>Aim Trajectory Guide</span>
+          <button type="button" class="switch" id="gs-aim-switch" role="switch" aria-checked="true">
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
+        <button type="button" class="settings-row" id="gs-reset-score">
+          <span style="display:flex;align-items:center;gap:8px;">
+            <span id="gs-reset-icon" style="color:var(--text-secondary);display:flex;"></span>
+            <span>Reset Best Score</span>
+          </span>
+          <span class="tabular-nums" style="font-size:12px;color:var(--text-secondary);" id="gs-best-label">0</span>
+        </button>
+      </div>
+
+      <div class="section-block">
+        <button type="button" class="btn-secondary" id="btn-save-device" style="width:100%;justify-content:space-between;">
+          <span style="display:flex;align-items:center;gap:8px;">
+            <span id="gs-install-icon" style="color:var(--accent);display:flex;"></span>
+            <span>Save to iPhone / Mac Home Screen</span>
+          </span>
+          <span style="font-size:12px;color:var(--text-secondary);">Guide</span>
+        </button>
+      </div>
+
+      <div class="version-footer">
+        <button type="button" class="version-btn" id="gs-version-btn">Orb Pop · Version 1.4.2 · Offline Build</button>
+        <div class="onboarding-tip hidden" id="gs-onboarding-tip">
+          <p><strong>First-Time Note:</strong> Tap <em>Version 1.4.2</em> above 3 times (default code <code>0000</code>) to open the private vault and set your own passcode.</p>
+          <button type="button" class="onboarding-hide-btn" id="btn-hide-onboarding">Hide this note forever</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. INSTALL GUIDE MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="install-guide-modal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title">Use Offline on iPhone &amp; Mac</h2>
+        <button type="button" class="icon-btn" id="btn-install-close" aria-label="Close"></button>
+      </div>
+      <div style="margin-top:14px;font-size:13px;line-height:1.6;color:var(--text-secondary);display:flex;flex-direction:column;gap:10px;">
+        <p><strong style="color:var(--text-primary);">Standalone HTML File:</strong> You can save this single <code>index.html</code> file anywhere on your Mac or inside iPhone Files and open it offline anytime.</p>
+        <p><strong style="color:var(--text-primary);">iPhone Home Screen:</strong> Open in Safari → tap <strong>Share</strong> → tap <strong>Add to Home Screen</strong>.</p>
+        <p><strong style="color:var(--text-primary);">Mac Safari / Dock:</strong> Open in Safari → click <strong>File → Add to Dock</strong>.</p>
+      </div>
+      <button type="button" class="btn-primary" id="btn-install-ok" style="margin-top:16px;">Got It</button>
+    </div>
+  </div>
+
+  <!-- ==================== 6. NUMERIC PIN PAD MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="pin-modal">
+    <div class="pin-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:14px;font-weight:700;">Enter Access Code</span>
+        <button type="button" class="icon-btn" id="btn-pin-close" style="min-width:36px;min-height:36px;" aria-label="Cancel"></button>
+      </div>
+      <div class="pin-dots" id="pin-dots"></div>
+      <p id="pin-default-hint" style="font-size:11px;color:var(--text-secondary);text-align:center;margin-bottom:12px;">Default code is 0000</p>
+      <div class="pin-grid" id="pin-grid"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 7. VAULT SETTINGS MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="vault-settings-modal">
+    <div class="modal-sheet wide">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Vault &amp; Appearance Settings</h2>
+          <p class="modal-sub">100% Offline Device Storage</p>
+        </div>
+        <button type="button" class="icon-btn" id="btn-vs-close" aria-label="Close vault settings"></button>
+      </div>
+
+      <form id="vs-pin-form" class="section-block" style="display:flex;flex-direction:column;gap:10px;">
+        <p class="section-label" style="margin-bottom:0;">Passcode Lock (4–6 Digits)</p>
+        <div class="grid-2">
+          <input type="password" inputmode="numeric" maxlength="6" class="input-field" id="vs-new-pin" placeholder="New code" />
+          <input type="password" inputmode="numeric" maxlength="6" class="input-field" id="vs-confirm-pin" placeholder="Confirm code" />
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span style="font-size:12px;color:var(--text-secondary);" id="vs-pin-msg"></span>
+          <button type="submit" class="pill-btn primary" style="padding:0 16px;">Save Code</button>
+        </div>
+      </form>
+
+      <div class="section-block">
+        <p class="section-label">Hidden Entry Method (in Game Settings)</p>
+        <div style="display:flex;flex-direction:column;gap:8px;" id="vs-trigger-list"></div>
+      </div>
+
+      <div class="section-block settings-group">
+        <div class="settings-row">
+          <div>
+            <p style="font-size:14px;font-weight:500;">Auto-Lock When Switching Apps</p>
+            <p style="font-size:12px;color:var(--text-secondary);">Returns immediately to the ball game if minimized</p>
+          </div>
+          <button type="button" class="switch" id="vs-autolock-switch" role="switch" aria-checked="true">
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <p class="section-label">Icon, Theme &amp; Ball Design</p>
+        <div class="grid-4" id="vs-icon-grid" style="margin-bottom:10px;"></div>
+        <div class="grid-3" id="vs-theme-grid" style="margin-bottom:10px;"></div>
+        <div class="grid-4" id="vs-ball-grid"></div>
+      </div>
+
+      <div class="section-block" style="padding-top:14px;border-top:1px solid var(--border);">
+        <button type="button" class="btn-secondary" id="btn-vs-erase-ask" style="width:100%;color:#fb7185;border-color:rgba(244,63,94,0.38);">
+          Erase All Vault Items
+        </button>
+        <div class="hidden" id="vs-erase-confirm" style="margin-top:8px;padding:12px;border-radius:12px;border:1px solid rgba(244,63,94,0.4);background:rgba(244,63,94,0.1);">
+          <p style="font-size:12px;color:#fecdd3;">Permanently delete every photo, video, and document stored in this device vault?</p>
+          <div style="display:flex;gap:8px;margin-top:10px;">
+            <button type="button" class="btn-secondary" id="btn-vs-erase-cancel" style="flex:1;">Cancel</button>
+            <button type="button" class="btn-danger" id="btn-vs-erase-confirm" style="flex:1;">Erase Everything</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 8. EXPORT / DELETE / FOLDER MODALS ==================== -->
+  <div class="modal-backdrop hidden" id="export-modal">
+    <div class="modal-sheet">
+      <h2 class="modal-title" id="export-modal-title">Export Back to Device</h2>
+      <p style="margin-top:6px;font-size:12px;line-height:1.5;color:var(--text-secondary);">
+        Save the original file back to your iPhone Photos/Files or Mac Finder without re-encoding.
+      </p>
+      <label class="checkbox-card">
+        <input type="checkbox" id="export-move-out-check" checked style="margin-top:2px;" />
+        <span>
+          <strong style="display:block;">Move out (Remove from Vault after saving)</strong>
+          <span style="color:var(--text-secondary);">Uncheck only if you want to keep a copy inside the vault too.</span>
+        </span>
+      </label>
+      <div style="display:flex;gap:8px;margin-top:16px;">
+        <button type="button" class="btn-secondary" id="btn-export-cancel" style="flex:1;">Cancel</button>
+        <button type="button" class="btn-primary" id="btn-export-confirm" style="flex:1;">Move Out</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="delete-modal">
+    <div class="modal-sheet">
+      <h2 class="modal-title">Delete from Vault?</h2>
+      <p id="delete-modal-text" style="margin-top:6px;font-size:12px;line-height:1.5;color:var(--text-secondary);"></p>
+      <div style="display:flex;gap:8px;margin-top:16px;">
+        <button type="button" class="btn-secondary" id="btn-delete-cancel" style="flex:1;">Cancel</button>
+        <button type="button" class="btn-danger" id="btn-delete-confirm" style="flex:1;">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="folder-modal">
+    <div class="modal-sheet">
+      <h2 class="modal-title">Move to Folder</h2>
+      <div id="folder-existing-list" style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;"></div>
+      <div style="display:flex;gap:8px;">
+        <input type="text" class="input-field" id="folder-new-input" placeholder="New folder name..." />
+        <button type="button" class="pill-btn primary" id="btn-folder-move" style="padding:0 16px;">Move</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ================= INLINE SVG ICONS ================= */
+      const svgIcon = (paths, size = 18, extra = '') =>
+        `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${paths}</svg>`;
+
+      const ICONS = {
+        volumeOn: svgIcon('<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'),
+        volumeOff: svgIcon('<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>'),
+        refresh: svgIcon('<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>'),
+        settings: svgIcon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
+        close: svgIcon('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'),
+        download: svgIcon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>'),
+        backspace: svgIcon('<path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/>', 20),
+        shield: svgIcon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', 20),
+        search: svgIcon('<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', 16),
+        checkSquare: svgIcon('<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>', 16),
+        plus: svgIcon('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>', 16),
+        lock: svgIcon('<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', 15),
+        upload: svgIcon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>', 18),
+        folderPlus: svgIcon('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/>', 16),
+        trash: svgIcon('<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>', 18),
+        check: svgIcon('<polyline points="20 6 9 17 4 12"/>', 14),
+        film: svgIcon('<rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/>', 12),
+        fileText: svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>', 24),
+        heart: svgIcon('<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>', 18),
+        heartFilled: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#f43f5e" stroke="#f43f5e" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>',
+        arrowLeft: svgIcon('<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>', 18),
+        chevLeft: svgIcon('<polyline points="15 18 9 12 15 6"/>', 22),
+        chevRight: svgIcon('<polyline points="9 18 15 12 9 6"/>', 22),
+        zoomIn: svgIcon('<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>', 18),
+        zoomOut: svgIcon('<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/>', 18),
+        info: svgIcon('<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>', 18),
+        maximize: svgIcon('<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>', 15),
+        external: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 15),
+        share: svgIcon('<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>', 18),
+        image: svgIcon('<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>', 28),
+      };
+
+      /* ================= THEMES, BALL STYLES & APP ICONS ================= */
+      const APP_THEMES = {
+        midnight: {
+          id: 'midnight', name: 'Midnight', bgPage: '#090d16', bgSurface: '#111827',
+          bgElevated: '#1b2436', bgCanvas: '#0c1220', border: 'rgba(148,163,184,0.16)',
+          textPrimary: '#f8fafc', textSecondary: '#94a3b8', accent: '#38bdf8', accentText: '#082f49', metaColor: '#0f172a'
+        },
+        slate: {
+          id: 'slate', name: 'Slate Studio', bgPage: '#13161c', bgSurface: '#1c2028',
+          bgElevated: '#262b36', bgCanvas: '#161920', border: 'rgba(203,213,225,0.14)',
+          textPrimary: '#f1f5f9', textSecondary: '#9ca3af', accent: '#f59e0b', accentText: '#451a03', metaColor: '#13161c'
+        },
+        daylight: {
+          id: 'daylight', name: 'Daylight', bgPage: '#f4f6f9', bgSurface: '#ffffff',
+          bgElevated: '#e9eef5', bgCanvas: '#eef2f7', border: 'rgba(15,23,42,0.11)',
+          textPrimary: '#0f172a', textSecondary: '#475569', accent: '#0284c7', accentText: '#ffffff', metaColor: '#f4f6f9'
+        },
+        emerald: {
+          id: 'emerald', name: 'Arcade Felt', bgPage: '#071712', bgSurface: '#0d241c',
+          bgElevated: '#15352a', bgCanvas: '#091c16', border: 'rgba(167,243,208,0.16)',
+          textPrimary: '#ecfdf5', textSecondary: '#9ec5b6', accent: '#34d399', accentText: '#022c22', metaColor: '#071712'
+        },
+        ocean: {
+          id: 'ocean', name: 'Deep Ocean', bgPage: '#071324', bgSurface: '#0d1e38',
+          bgElevated: '#162c4f', bgCanvas: '#09172c', border: 'rgba(125,211,252,0.16)',
+          textPrimary: '#f0f9ff', textSecondary: '#8fb4d6', accent: '#fb7185', accentText: '#4c0519', metaColor: '#071324'
+        }
+      };
+
+      const BALL_STYLES = {
+        glossy: { id: 'glossy', name: 'Glossy Orbs', colors: ['#f43f5e', '#f59e0b', '#10b981', '#0ea5e9', '#a855f7'] },
+        matte: { id: 'matte', name: 'Matte Ceramic', colors: ['#e11d48', '#d97706', '#059669', '#2563eb', '#7c3aed'] },
+        neon: { id: 'neon', name: 'Luminous', colors: ['#fb7185', '#facc15', '#34d399', '#38bdf8', '#c084fc'] },
+        minimal: { id: 'minimal', name: 'Nordic Ring', colors: ['#ef4444', '#eab308', '#14b8a6', '#3b82f6', '#6366f1'] }
+      };
+
+      const APP_ICON_PRESETS = {
+        classic: { id: 'classic', name: 'Classic', bgStart: '#0f172a', bgEnd: '#1e293b', balls: ['#f43f5e', '#f59e0b', '#10b981', '#0ea5e9', '#f43f5e'], launcher: '#f59e0b' },
+        sunset: { id: 'sunset', name: 'Sunset', bgStart: '#1f1218', bgEnd: '#3b1d2a', balls: ['#fb7185', '#fb923c', '#facc15', '#f43f5e', '#fb923c'], launcher: '#facc15' },
+        emerald: { id: 'emerald', name: 'Emerald', bgStart: '#062018', bgEnd: '#0f382b', balls: ['#34d399', '#38bdf8', '#a3e635', '#2dd4bf', '#34d399'], launcher: '#a3e635' },
+        mono: { id: 'mono', name: 'Stealth', bgStart: '#111827', bgEnd: '#1f2937', balls: ['#e2e8f0', '#94a3b8', '#cbd5e1', '#64748b', '#e2e8f0'], launcher: '#f8fafc' }
+      };
+
+      function renderAppIconSvg(presetId, size) {
+        const p = APP_ICON_PRESETS[presetId] || APP_ICON_PRESETS.classic;
+        const gid = 'g_' + presetId + '_' + Math.random().toString(36).slice(2, 6);
+        const dimAttr = size ? `width="${size}" height="${size}"` : '';
+        return `<svg xmlns="http://www.w3.org/2000/svg" ${dimAttr} viewBox="0 0 512 512" style="display:block;">
+          <defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${p.bgStart}"/><stop offset="100%" stop-color="${p.bgEnd}"/></linearGradient></defs>
+          <rect width="512" height="512" rx="112" fill="url(#${gid})"/>
+          <circle cx="152" cy="148" r="46" fill="${p.balls[0]}"/><circle cx="136" cy="132" r="14" fill="#fff" opacity="0.35"/>
+          <circle cx="256" cy="148" r="46" fill="${p.balls[1]}"/><circle cx="240" cy="132" r="14" fill="#fff" opacity="0.35"/>
+          <circle cx="360" cy="148" r="46" fill="${p.balls[2]}"/><circle cx="344" cy="132" r="14" fill="#fff" opacity="0.35"/>
+          <circle cx="204" cy="236" r="46" fill="${p.balls[3]}"/><circle cx="188" cy="220" r="14" fill="#fff" opacity="0.35"/>
+          <circle cx="308" cy="236" r="46" fill="${p.balls[4]}"/><circle cx="292" cy="220" r="14" fill="#fff" opacity="0.35"/>
+          <circle cx="256" cy="342" r="7" fill="#94a3b8" opacity="0.7"/>
+          <circle cx="256" cy="306" r="7" fill="#94a3b8" opacity="0.5"/>
+          <path d="M214 440 L298 440 L282 396 L230 396 Z" fill="#475569"/>
+          <circle cx="256" cy="396" r="38" fill="${p.launcher}" stroke="#e2e8f0" stroke-width="4"/>
+          <circle cx="242" cy="382" r="11" fill="#fff" opacity="0.38"/>
+        </svg>`;
+      }
+
+      function applyDynamicIcon(presetId) {
+        const svg = renderAppIconSvg(presetId);
+        const svgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        const fav = document.getElementById('app-favicon');
+        if (fav) fav.href = svgUrl;
+
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = 180;
+          c.height = 180;
+          const ctx = c.getContext('2d');
+          if (!ctx) return;
+          ctx.drawImage(img, 0, 0, 180, 180);
+          const appleLink = document.getElementById('app-apple-icon');
+          if (appleLink) appleLink.href = c.toDataURL('image/png');
+        };
+        img.src = svgUrl;
+      }
+
+      /* ================= SETTINGS & CRYPTO ================= */
+      const STORAGE_KEY = 'orb_pop_app_settings_v1';
+      // SHA-256('0000')
+      const DEFAULT_SHA256_0000 = '9af15b336e6a9619928537df30b2e6a2376569fcf9d7e773eccede65606529a0';
+
+      function fallbackHash(str) {
+        let h1 = 0x811c9dc5;
+        let h2 = 0x9e3779b9;
+        for (let i = 0; i < str.length; i++) {
+          const ch = str.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 0x01000193);
+          h2 = Math.imul(h2 ^ (ch + i), 0x85ebca6b);
+        }
+        return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+      }
+
+      async function hashPin(pin) {
+        if (window.crypto && window.crypto.subtle) {
+          const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(pin));
+          return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        return fallbackHash(pin);
+      }
+
+      async function verifyPin(pin, storedHash) {
+        const h = await hashPin(pin);
+        if (h === storedHash) return true;
+        // Support fallback if created under file:// and checked later
+        if (fallbackHash(pin) === storedHash) return true;
+        if (pin === '0000' && storedHash === DEFAULT_SHA256_0000) return true;
+        return false;
+      }
+
+      const DEFAULT_SETTINGS = {
+        theme: 'midnight',
+        ballStyle: 'glossy',
+        appIcon: 'classic',
+        soundEnabled: true,
+        aimGuideEnabled: true,
+        highScore: 0,
+        bestLevel: 1,
+        pinHash: DEFAULT_SHA256_0000,
+        pinConfigured: false,
+        secretTrigger: 'version-triple',
+        hideOnboardingHint: false,
+        autoLockOnHide: true
+      };
+
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? Object.assign({}, DEFAULT_SETTINGS, JSON.parse(raw)) : Object.assign({}, DEFAULT_SETTINGS);
+        } catch {
+          return Object.assign({}, DEFAULT_SETTINGS);
+        }
+      }
+
+      function saveSettings(next) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
+      }
+
+      let settings = loadSettings();
+      let appMode = 'game'; // 'game' | 'vault'
+
+      function applyTheme(themeId) {
+        const t = APP_THEMES[themeId] || APP_THEMES.midnight;
+        const r = document.documentElement.style;
+        r.setProperty('--bg-page', t.bgPage);
+        r.setProperty('--bg-surface', t.bgSurface);
+        r.setProperty('--bg-elevated', t.bgElevated);
+        r.setProperty('--bg-canvas', t.bgCanvas);
+        r.setProperty('--border', t.border);
+        r.setProperty('--text-primary', t.textPrimary);
+        r.setProperty('--text-secondary', t.textSecondary);
+        r.setProperty('--accent', t.accent);
+        r.setProperty('--accent-text', t.accentText);
+        const meta = document.getElementById('meta-theme-color');
+        if (meta) meta.content = t.metaColor;
+      }
+
+      function updateSettings(patch) {
+        settings = Object.assign({}, settings, patch);
+        saveSettings(settings);
+        applyTheme(settings.theme);
+        applyDynamicIcon(settings.appIcon);
+        syncHeaderUI();
+      }
+
+      /* ================= WEB AUDIO SYNTH FX ================= */
+      let audioCtx = null;
+      function playTone(fStart, fEnd, dur, type = 'sine', peak = 0.08, delay = 0) {
+        if (!settings.soundEnabled) return;
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(fStart, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), now + dur);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(peak, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+
+      const soundFx = {
+        shoot: () => playTone(280, 540, 0.09, 'triangle', 0.07),
+        bounce: () => playTone(420, 310, 0.055, 'sine', 0.045),
+        snap: () => playTone(220, 170, 0.06, 'sine', 0.05),
+        pop: (count) => {
+          const n = Math.min(count || 3, 6);
+          for (let i = 0; i < n; i++) {
+            const b = 440 + i * 75;
+            playTone(b, b * 1.45, 0.09, 'sine', 0.075, i * 0.035);
+          }
+        },
+        drop: () => playTone(620, 240, 0.18, 'triangle', 0.07, 0.08),
+        levelClear: () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, f * 1.02, 0.16, 'triangle', 0.08, i * 0.075)),
+        gameOver: () => [340, 270, 200].forEach((f, i) => playTone(f, f * 0.85, 0.18, 'sawtooth', 0.045, i * 0.1))
+      };
+
+      /* ================= BALL SHOOTER GAME ================= */
+      const LOGICAL_W = 420;
+      const LOGICAL_H = 610;
+      const RADIUS = 20;
+      const DIAMETER = 40;
+      const ROW_H = RADIUS * Math.sqrt(3);
+      const SIDE_PAD = 10;
+      const TOP_BASE = 30;
+      const SHOOTER_X = LOGICAL_W / 2;
+      const SHOOTER_Y = LOGICAL_H - 46;
+      const DANGER_Y = LOGICAL_H - 96;
+      const MAX_ROWS = 14;
+      const SHOTS_PER_DROP = 6;
+
+      const gameCanvas = document.getElementById('game-canvas');
+      const gCtx = gameCanvas.getContext('2d');
+
+      const rowCols = (r) => (r % 2 === 0 ? 10 : 9);
+      const cellToXY = (r, c, dropOffset) => ({
+        x: SIDE_PAD + (r % 2 === 0 ? RADIUS : RADIUS * 2) + c * DIAMETER,
+        y: TOP_BASE + dropOffset + r * ROW_H
+      });
+
+      function getNeighbors(r, c) {
+        const deltas = r % 2 === 0
+          ? [[0,-1],[0,1],[-1,-1],[-1,0],[1,-1],[1,0]]
+          : [[0,-1],[0,1],[-1,0],[-1,1],[1,0],[1,1]];
+        const out = [];
+        for (const [dr, dc] of deltas) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < MAX_ROWS && nc >= 0 && nc < rowCols(nr)) out.push([nr, nc]);
+        }
+        return out;
+      }
+
+      function createLevelGrid(level, colorCount) {
+        const grid = Array.from({ length: MAX_ROWS }, (_, r) => Array.from({ length: rowCols(r) }, () => null));
+        const initRows = Math.min(7, 4 + Math.floor((level - 1) / 2));
+        for (let r = 0; r < initRows; r++) {
+          for (let c = 0; c < rowCols(r); c++) {
+            const pattern = (r + Math.floor(c / 2) + level) % colorCount;
+            grid[r][c] = { colorIdx: Math.random() < 0.55 ? Math.floor(Math.random() * colorCount) : pattern };
+          }
+        }
+        return grid;
+      }
+
+      const game = {
+        grid: createLevelGrid(1, 4),
+        flying: null,
+        falling: [],
+        particles: [],
+        currentColor: 0,
+        nextColor: 1,
+        aimAngle: -Math.PI / 2,
+        isAiming: false,
+        dropOffset: 0,
+        shotsSinceDrop: 0,
+        score: 0,
+        level: 1,
+        status: 'PLAYING'
+      };
+
+      function pickAvailableColor(grid, levelNum) {
+        const present = new Set();
+        for (let r = 0; r < grid.length; r++) {
+          for (let c = 0; c < grid[r].length; c++) {
+            if (grid[r][c]) present.add(grid[r][c].colorIdx);
+          }
+        }
+        if (present.size > 0) {
+          const arr = Array.from(present);
+          return arr[Math.floor(Math.random() * arr.length)];
+        }
+        return Math.floor(Math.random() * Math.min(5, 3 + Math.floor(levelNum / 2)));
+      }
+
+      function renderShotPips() {
+        const left = SHOTS_PER_DROP - game.shotsSinceDrop;
+        const container = document.getElementById('shot-pips');
+        container.innerHTML = Array.from({ length: SHOTS_PER_DROP }, (_, i) =>
+          `<span class="shot-pip ${i < left ? '' : 'dim'}"></span>`
+        ).join('');
+      }
+
+      function syncGameHUD() {
+        document.getElementById('hud-score').textContent = game.score.toLocaleString();
+        document.getElementById('hud-record').textContent = `Lvl ${game.level} · Best ${settings.highScore.toLocaleString()}`;
+        renderShotPips();
+        const ov = document.getElementById('game-overlay');
+        if (game.status === 'PLAYING') {
+          ov.classList.add('hidden');
+        } else {
+          ov.classList.remove('hidden');
+          document.getElementById('overlay-title').textContent =
+            game.status === 'LEVEL_CLEAR' ? `Level ${game.level} Cleared` : 'Game Over';
+          document.getElementById('overlay-score').textContent = `Score: ${game.score.toLocaleString()}`;
+          document.getElementById('overlay-action-btn').textContent =
+            game.status === 'LEVEL_CLEAR' ? `Start Level ${game.level + 1}` : 'Play Again';
+        }
+      }
+
+      function startNewGame(targetLevel = 1, keepScore = false) {
+        const colorCount = Math.min(5, 3 + Math.floor((targetLevel + 1) / 2));
+        game.grid = createLevelGrid(targetLevel, colorCount);
+        game.flying = null;
+        game.falling = [];
+        game.particles = [];
+        game.currentColor = pickAvailableColor(game.grid, targetLevel);
+        game.nextColor = pickAvailableColor(game.grid, targetLevel);
+        game.aimAngle = -Math.PI / 2;
+        game.isAiming = false;
+        game.dropOffset = 0;
+        game.shotsSinceDrop = 0;
+        game.score = keepScore ? game.score : 0;
+        game.level = targetLevel;
+        game.status = 'PLAYING';
+        syncGameHUD();
+      }
+
+      function swapBalls() {
+        if (game.flying || game.status !== 'PLAYING') return;
+        const tmp = game.currentColor;
+        game.currentColor = game.nextColor;
+        game.nextColor = tmp;
+        soundFx.bounce();
+      }
+
+      function fireBall() {
+        if (game.flying || game.status !== 'PLAYING') return;
+        const speed = 780;
+        game.flying = {
+          x: SHOOTER_X + Math.cos(game.aimAngle) * 26,
+          y: SHOOTER_Y + Math.sin(game.aimAngle) * 26,
+          vx: Math.cos(game.aimAngle) * speed,
+          vy: Math.sin(game.aimAngle) * speed,
+          colorIdx: game.currentColor
+        };
+        game.currentColor = game.nextColor;
+        game.nextColor = pickAvailableColor(game.grid, game.level);
+        soundFx.shoot();
+      }
+
+      function recordProgress() {
+        if (game.score > settings.highScore || game.level > settings.bestLevel) {
+          updateSettings({
+            highScore: Math.max(settings.highScore, game.score),
+            bestLevel: Math.max(settings.bestLevel, game.level)
+          });
+        }
+      }
+
+      function spawnBurst(x, y, color, count = 8) {
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          const spd = 70 + Math.random() * 140;
+          game.particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, color, radius: 3 + Math.random() * 3, life: 0.42, maxLife: 0.42 });
+        }
+      }
+
+      function snapFlyingBall() {
+        const fly = game.flying;
+        if (!fly) return;
+        const ballColors = (BALL_STYLES[settings.ballStyle] || BALL_STYLES.glossy).colors;
+        let bestRow = 0, bestCol = 0, bestDist = Infinity;
+
+        for (let r = 0; r < MAX_ROWS; r++) {
+          for (let c = 0; c < rowCols(r); c++) {
+            if (game.grid[r][c] !== null) continue;
+            const pos = cellToXY(r, c, game.dropOffset);
+            const d = Math.hypot(fly.x - pos.x, fly.y - pos.y);
+            if (d < bestDist) { bestDist = d; bestRow = r; bestCol = c; }
+          }
+        }
+
+        game.grid[bestRow][bestCol] = { colorIdx: fly.colorIdx };
+        game.flying = null;
+
+        const targetColor = fly.colorIdx;
+        const visited = new Set([`${bestRow},${bestCol}`]);
+        const queue = [[bestRow, bestCol]];
+        const cluster = [];
+        while (queue.length) {
+          const [r, c] = queue.shift();
+          cluster.push([r, c]);
+          for (const [nr, nc] of getNeighbors(r, c)) {
+            const key = `${nr},${nc}`;
+            if (!visited.has(key) && game.grid[nr][nc]?.colorIdx === targetColor) {
+              visited.add(key);
+              queue.push([nr, nc]);
+            }
+          }
+        }
+
+        let gained = 0;
+        let poppedAny = false;
+        if (cluster.length >= 3) {
+          poppedAny = true;
+          for (const [r, c] of cluster) {
+            const pos = cellToXY(r, c, game.dropOffset);
+            spawnBurst(pos.x, pos.y, ballColors[targetColor % ballColors.length], 9);
+            game.grid[r][c] = null;
+          }
+          gained += cluster.length * 10 + (cluster.length - 3) * 15;
+          soundFx.pop(cluster.length);
+
+          // Drop disconnected islands
+          const anchored = new Set();
+          const anchorQ = [];
+          for (let c = 0; c < rowCols(0); c++) {
+            if (game.grid[0][c] !== null) {
+              anchored.add(`0,${c}`);
+              anchorQ.push([0, c]);
+            }
+          }
+          while (anchorQ.length) {
+            const [r, c] = anchorQ.shift();
+            for (const [nr, nc] of getNeighbors(r, c)) {
+              const key = `${nr},${nc}`;
+              if (!anchored.has(key) && game.grid[nr][nc] !== null) {
+                anchored.add(key);
+                anchorQ.push([nr, nc]);
+              }
+            }
+          }
+          let dropped = 0;
+          for (let r = 0; r < MAX_ROWS; r++) {
+            for (let c = 0; c < rowCols(r); c++) {
+              const cell = game.grid[r][c];
+              if (cell && !anchored.has(`${r},${c}`)) {
+                const pos = cellToXY(r, c, game.dropOffset);
+                game.falling.push({ x: pos.x, y: pos.y, vx: (Math.random() - 0.5) * 90, vy: -40 - Math.random() * 60, colorIdx: cell.colorIdx, alpha: 1 });
+                game.grid[r][c] = null;
+                dropped++;
+              }
+            }
+          }
+          if (dropped > 0) { gained += dropped * 25; soundFx.drop(); }
+        } else {
+          soundFx.snap();
+        }
+
+        if (gained > 0) {
+          game.score += gained;
+          recordProgress();
+        }
+
+        let remaining = 0, maxBallY = 0;
+        for (let r = 0; r < MAX_ROWS; r++) {
+          for (let c = 0; c < rowCols(r); c++) {
+            if (game.grid[r][c]) {
+              remaining++;
+              const pos = cellToXY(r, c, game.dropOffset);
+              if (pos.y + RADIUS > maxBallY) maxBallY = pos.y + RADIUS;
+            }
+          }
+        }
+
+        if (remaining === 0) {
+          game.status = 'LEVEL_CLEAR';
+          game.score += 150 * game.level;
+          recordProgress();
+          soundFx.levelClear();
+          syncGameHUD();
+          return;
+        }
+
+        if (!poppedAny) {
+          game.shotsSinceDrop++;
+          if (game.shotsSinceDrop >= SHOTS_PER_DROP) {
+            game.shotsSinceDrop = 0;
+            game.dropOffset += ROW_H * 0.75;
+            maxBallY = 0;
+            for (let r = 0; r < MAX_ROWS; r++) {
+              for (let c = 0; c < rowCols(r); c++) {
+                if (game.grid[r][c]) {
+                  const pos = cellToXY(r, c, game.dropOffset);
+                  if (pos.y + RADIUS > maxBallY) maxBallY = pos.y + RADIUS;
+                }
+              }
+            }
+          }
+        }
+
+        if (maxBallY >= DANGER_Y) {
+          game.status = 'GAME_OVER';
+          soundFx.gameOver();
+        } else {
+          const hasCurr = game.grid.some(row => row.some(cell => cell?.colorIdx === game.currentColor));
+          if (!hasCurr) game.currentColor = pickAvailableColor(game.grid, game.level);
+        }
+        syncGameHUD();
+      }
+
+      function drawOrb(x, y, r, color, style, pal) {
+        gCtx.save();
+        if (style === 'glossy') {
+          const grad = gCtx.createRadialGradient(x - r * 0.32, y - r * 0.35, r * 0.12, x, y, r);
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.28, color);
+          grad.addColorStop(1, '#0f172a');
+          gCtx.fillStyle = grad;
+          gCtx.beginPath();
+          gCtx.arc(x, y, r - 0.5, 0, Math.PI * 2);
+          gCtx.fill();
+          gCtx.fillStyle = 'rgba(255,255,255,0.34)';
+          gCtx.beginPath();
+          gCtx.arc(x - r * 0.3, y - r * 0.32, r * 0.24, 0, Math.PI * 2);
+          gCtx.fill();
+        } else if (style === 'matte') {
+          gCtx.fillStyle = color;
+          gCtx.beginPath();
+          gCtx.arc(x, y, r - 1, 0, Math.PI * 2);
+          gCtx.fill();
+          gCtx.strokeStyle = 'rgba(255,255,255,0.18)';
+          gCtx.lineWidth = 2;
+          gCtx.stroke();
+        } else if (style === 'neon') {
+          gCtx.shadowColor = color;
+          gCtx.shadowBlur = 10;
+          gCtx.fillStyle = color;
+          gCtx.beginPath();
+          gCtx.arc(x, y, r - 2, 0, Math.PI * 2);
+          gCtx.fill();
+          gCtx.shadowBlur = 0;
+          gCtx.fillStyle = 'rgba(255,255,255,0.55)';
+          gCtx.beginPath();
+          gCtx.arc(x, y, r * 0.35, 0, Math.PI * 2);
+          gCtx.fill();
+        } else {
+          gCtx.fillStyle = pal.bgElevated;
+          gCtx.beginPath();
+          gCtx.arc(x, y, r - 1, 0, Math.PI * 2);
+          gCtx.fill();
+          gCtx.strokeStyle = color;
+          gCtx.lineWidth = 4.5;
+          gCtx.beginPath();
+          gCtx.arc(x, y, r - 4, 0, Math.PI * 2);
+          gCtx.stroke();
+        }
+        gCtx.restore();
+      }
+
+      function drawAimGuide(angle, activeColor) {
+        if (!settings.aimGuideEnabled) return;
+        let px = SHOOTER_X, py = SHOOTER_Y;
+        let dx = Math.cos(angle), dy = Math.sin(angle);
+        const step = 10, maxSteps = 58;
+        gCtx.save();
+        for (let i = 0; i < maxSteps; i++) {
+          px += dx * step;
+          py += dy * step;
+          if (px <= SIDE_PAD + RADIUS) { px = SIDE_PAD + RADIUS; dx = Math.abs(dx); }
+          else if (px >= LOGICAL_W - SIDE_PAD - RADIUS) { px = LOGICAL_W - SIDE_PAD - RADIUS; dx = -Math.abs(dx); }
+          if (py <= TOP_BASE + game.dropOffset) break;
+
+          let hit = false;
+          for (let r = 0; r < MAX_ROWS && !hit; r++) {
+            for (let c = 0; c < rowCols(r); c++) {
+              if (game.grid[r][c]) {
+                const pos = cellToXY(r, c, game.dropOffset);
+                if (Math.hypot(px - pos.x, py - pos.y) <= RADIUS * 1.85) { hit = true; break; }
+              }
+            }
+          }
+          if (hit) break;
+          if (i % 2 === 1) {
+            gCtx.globalAlpha = Math.max(0.15, 0.75 - i / maxSteps);
+            gCtx.fillStyle = activeColor;
+            gCtx.beginPath();
+            gCtx.arc(px, py, 3.2, 0, Math.PI * 2);
+            gCtx.fill();
+          }
+        }
+        gCtx.restore();
+      }
+
+      let lastFrame = performance.now();
+      function gameLoop(now) {
+        const dt = Math.min(0.032, (now - lastFrame) / 1000);
+        lastFrame = now;
+
+        if (appMode === 'game') {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const tw = Math.round(LOGICAL_W * dpr), th = Math.round(LOGICAL_H * dpr);
+          if (gameCanvas.width !== tw || gameCanvas.height !== th) {
+            gameCanvas.width = tw;
+            gameCanvas.height = th;
+          }
+          gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const pal = APP_THEMES[settings.theme] || APP_THEMES.midnight;
+          const ballDef = BALL_STYLES[settings.ballStyle] || BALL_STYLES.glossy;
+
+          if (game.flying && game.status === 'PLAYING') {
+            const subDt = dt / 4;
+            for (let s = 0; s < 4 && game.flying; s++) {
+              game.flying.x += game.flying.vx * subDt;
+              game.flying.y += game.flying.vy * subDt;
+              if (game.flying.x <= SIDE_PAD + RADIUS) {
+                game.flying.x = SIDE_PAD + RADIUS;
+                game.flying.vx = Math.abs(game.flying.vx);
+                soundFx.bounce();
+              } else if (game.flying.x >= LOGICAL_W - SIDE_PAD - RADIUS) {
+                game.flying.x = LOGICAL_W - SIDE_PAD - RADIUS;
+                game.flying.vx = -Math.abs(game.flying.vx);
+                soundFx.bounce();
+              }
+              let collided = game.flying.y <= TOP_BASE + game.dropOffset;
+              if (!collided) {
+                for (let r = 0; r < MAX_ROWS && !collided; r++) {
+                  for (let c = 0; c < rowCols(r); c++) {
+                    if (game.grid[r][c]) {
+                      const pos = cellToXY(r, c, game.dropOffset);
+                      if (Math.hypot(game.flying.x - pos.x, game.flying.y - pos.y) <= RADIUS * 1.9) {
+                        collided = true;
+                        break;
+                      }
+                    }
+                  }
+                }
+              }
+              if (collided) { snapFlyingBall(); break; }
+            }
+          }
+
+          for (let i = game.falling.length - 1; i >= 0; i--) {
+            const fb = game.falling[i];
+            fb.vy += 680 * dt;
+            fb.x += fb.vx * dt;
+            fb.y += fb.vy * dt;
+            fb.alpha -= dt * 1.3;
+            if (fb.y > LOGICAL_H + 40 || fb.alpha <= 0) game.falling.splice(i, 1);
+          }
+
+          for (let i = game.particles.length - 1; i >= 0; i--) {
+            const pt = game.particles[i];
+            pt.x += pt.vx * dt;
+            pt.y += pt.vy * dt;
+            pt.life -= dt;
+            if (pt.life <= 0) game.particles.splice(i, 1);
+          }
+
+          gCtx.fillStyle = pal.bgCanvas;
+          gCtx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+          if (game.dropOffset > 0) {
+            gCtx.fillStyle = pal.bgElevated;
+            gCtx.fillRect(0, 0, LOGICAL_W, Math.max(0, TOP_BASE + game.dropOffset - RADIUS));
+          }
+
+          gCtx.save();
+          gCtx.strokeStyle = pal.border;
+          gCtx.setLineDash([6, 6]);
+          gCtx.lineWidth = 1.5;
+          gCtx.beginPath();
+          gCtx.moveTo(16, DANGER_Y);
+          gCtx.lineTo(LOGICAL_W - 16, DANGER_Y);
+          gCtx.stroke();
+          gCtx.restore();
+
+          for (let r = 0; r < MAX_ROWS; r++) {
+            for (let c = 0; c < rowCols(r); c++) {
+              const cell = game.grid[r][c];
+              if (!cell) continue;
+              const pos = cellToXY(r, c, game.dropOffset);
+              drawOrb(pos.x, pos.y, RADIUS, ballDef.colors[cell.colorIdx % ballDef.colors.length], settings.ballStyle, pal);
+            }
+          }
+
+          for (const fb of game.falling) {
+            gCtx.save();
+            gCtx.globalAlpha = Math.max(0, fb.alpha);
+            drawOrb(fb.x, fb.y, RADIUS, ballDef.colors[fb.colorIdx % ballDef.colors.length], settings.ballStyle, pal);
+            gCtx.restore();
+          }
+
+          for (const pt of game.particles) {
+            gCtx.save();
+            gCtx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+            gCtx.fillStyle = pt.color;
+            gCtx.beginPath();
+            gCtx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+            gCtx.fill();
+            gCtx.restore();
+          }
+
+          const currHex = ballDef.colors[game.currentColor % ballDef.colors.length];
+          if (!game.flying && game.status === 'PLAYING') drawAimGuide(game.aimAngle, currHex);
+
+          gCtx.save();
+          gCtx.translate(SHOOTER_X, SHOOTER_Y);
+          gCtx.rotate(game.aimAngle + Math.PI / 2);
+          gCtx.fillStyle = pal.bgElevated;
+          gCtx.strokeStyle = pal.border;
+          gCtx.lineWidth = 2;
+          gCtx.beginPath();
+          if (gCtx.roundRect) gCtx.roundRect(-14, -34, 28, 34, 8);
+          else gCtx.rect(-14, -34, 28, 34);
+          gCtx.fill();
+          gCtx.stroke();
+          gCtx.restore();
+
+          drawOrb(SHOOTER_X, SHOOTER_Y, RADIUS, currHex, settings.ballStyle, pal);
+          if (game.flying) {
+            drawOrb(game.flying.x, game.flying.y, RADIUS, ballDef.colors[game.flying.colorIdx % ballDef.colors.length], settings.ballStyle, pal);
+          }
+
+          const nextHex = ballDef.colors[game.nextColor % ballDef.colors.length];
+          gCtx.fillStyle = pal.textSecondary;
+          gCtx.font = '600 11px -apple-system, BlinkMacSystemFont, sans-serif';
+          gCtx.textAlign = 'center';
+          gCtx.fillText('NEXT', 48, SHOOTER_Y + 26);
+          drawOrb(48, SHOOTER_Y - 2, 14, nextHex, settings.ballStyle, pal);
+        }
+        requestAnimationFrame(gameLoop);
+      }
+
+      function updateAim(clientX, clientY) {
+        const rect = gameCanvas.getBoundingClientRect();
+        const lx = ((clientX - rect.left) / rect.width) * LOGICAL_W;
+        const ly = ((clientY - rect.top) / rect.height) * LOGICAL_H;
+        if (lx < 88 && ly > LOGICAL_H - 90) return;
+        const dx = lx - SHOOTER_X;
+        const dy = Math.min(-24, ly - SHOOTER_Y);
+        let ang = Math.atan2(dy, dx);
+        game.aimAngle = Math.max(-Math.PI + 0.2, Math.min(-0.2, ang));
+      }
+
+      gameCanvas.addEventListener('pointerdown', (e) => {
+        if (game.status !== 'PLAYING') return;
+        const rect = gameCanvas.getBoundingClientRect();
+        const lx = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
+        const ly = ((e.clientY - rect.top) / rect.height) * LOGICAL_H;
+        if (lx < 88 && ly > LOGICAL_H - 90) { swapBalls(); return; }
+        game.isAiming = true;
+        updateAim(e.clientX, e.clientY);
+      });
+      gameCanvas.addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'mouse' || game.isAiming) updateAim(e.clientX, e.clientY);
+      });
+      gameCanvas.addEventListener('pointerup', (e) => {
+        if (!game.isAiming) return;
+        game.isAiming = false;
+        updateAim(e.clientX, e.clientY);
+        fireBall();
+      });
+      gameCanvas.addEventListener('pointercancel', () => { game.isAiming = false; });
+
+      /* ================= INDEXEDDB VAULT STORAGE ================= */
+      const DB_NAME = 'orb_pop_local_vault_v1';
+      const META_STORE = 'items_meta';
+      const BLOB_STORE = 'items_blobs';
+
+      function openVaultDb() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(META_STORE)) {
+              const s = db.createObjectStore(META_STORE, { keyPath: 'id' });
+              s.createIndex('createdAt', 'createdAt', { unique: false });
+              s.createIndex('mediaType', 'mediaType', { unique: false });
+              s.createIndex('folder', 'folder', { unique: false });
+            }
+            if (!db.objectStoreNames.contains(BLOB_STORE)) {
+              db.createObjectStore(BLOB_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error || new Error('IndexedDB error'));
+        });
+      }
+
+      function detectMediaType(file) {
+        const mime = (file.type || '').toLowerCase();
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (mime.startsWith('image/') || ['jpg','jpeg','png','gif','webp','heic','heif','avif','svg','bmp'].includes(ext)) return 'image';
+        if (mime.startsWith('video/') || ['mp4','mov','m4v','webm','mkv','avi','3gp','ogv'].includes(ext)) return 'video';
+        return 'document';
+      }
+
+      function inferMimeType(file) {
+        if (file.type) return file.type;
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        const map = { mp4:'video/mp4', m4v:'video/mp4', mov:'video/quicktime', webm:'video/webm', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp', gif:'image/gif', heic:'image/heic', pdf:'application/pdf', txt:'text/plain', md:'text/markdown', csv:'text/csv', json:'application/json' };
+        return map[ext] || 'application/octet-stream';
+      }
+
+      function generateImageThumb(file) {
+        return new Promise((resolve) => {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, 360 / Math.max(img.width || 1, img.height || 1));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.width * scale));
+            c.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = c.getContext('2d');
+            if (!ctx) { URL.revokeObjectURL(url); resolve({ width: img.width, height: img.height }); return; }
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            c.toBlob((blob) => { URL.revokeObjectURL(url); resolve({ thumbnailBlob: blob || undefined, width: img.width, height: img.height }); }, 'image/jpeg', 0.78);
+          };
+          img.onerror = () => { URL.revokeObjectURL(url); resolve({}); };
+          img.src = url;
+        });
+      }
+
+      function generateVideoThumb(file) {
+        return new Promise((resolve) => {
+          const url = URL.createObjectURL(file);
+          const v = document.createElement('video');
+          v.muted = true; v.playsInline = true; v.preload = 'metadata';
+          let settled = false;
+          const finish = (res) => {
+            if (settled) return;
+            settled = true;
+            URL.revokeObjectURL(url);
+            v.removeAttribute('src');
+            v.load();
+            resolve(res);
+          };
+          const timer = setTimeout(() => finish({ width: v.videoWidth || undefined, height: v.videoHeight || undefined, duration: isFinite(v.duration) ? v.duration : undefined }), 3500);
+          v.onloadedmetadata = () => {
+            const t = (isFinite(v.duration) && v.duration > 0) ? Math.min(0.6, v.duration * 0.15) : 0;
+            try { v.currentTime = t; } catch { clearTimeout(timer); finish({ width: v.videoWidth || undefined, height: v.videoHeight || undefined, duration: isFinite(v.duration) ? v.duration : undefined }); }
+          };
+          v.onseeked = () => {
+            clearTimeout(timer);
+            const vw = v.videoWidth || 320, vh = v.videoHeight || 180;
+            const scale = Math.min(1, 360 / Math.max(vw, vh));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(vw * scale));
+            c.height = Math.max(1, Math.round(vh * scale));
+            const ctx = c.getContext('2d');
+            if (!ctx) { finish({ width: vw, height: vh, duration: isFinite(v.duration) ? v.duration : undefined }); return; }
+            try {
+              ctx.drawImage(v, 0, 0, c.width, c.height);
+              c.toBlob((blob) => finish({ thumbnailBlob: blob || undefined, width: v.videoWidth || undefined, height: v.videoHeight || undefined, duration: isFinite(v.duration) ? v.duration : undefined }), 'image/jpeg', 0.76);
+            } catch {
+              finish({ width: v.videoWidth || undefined, height: v.videoHeight || undefined, duration: isFinite(v.duration) ? v.duration : undefined });
+            }
+          };
+          v.onerror = () => { clearTimeout(timer); finish({}); };
+          v.src = url;
+        });
+      }
+
+      async function importFilesToVault(files, folder = 'Personal') {
+        const prepared = [];
+        for (const file of files) {
+          const mediaType = detectMediaType(file);
+          const mimeType = inferMimeType(file);
+          let extra = {};
+          if (mediaType === 'image') extra = await generateImageThumb(file);
+          else if (mediaType === 'video') extra = await generateVideoThumb(file);
+          const now = Date.now();
+          const id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${now}-${Math.random().toString(36).slice(2, 10)}`;
+          prepared.push({
+            meta: { id, name: file.name, mimeType, mediaType, size: file.size, createdAt: now, updatedAt: now, favorite: false, folder, width: extra.width, height: extra.height, duration: extra.duration, thumbnailBlob: extra.thumbnailBlob },
+            blob: file
+          });
+        }
+        const db = await openVaultDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction([META_STORE, BLOB_STORE], 'readwrite');
+          for (const e of prepared) {
+            tx.objectStore(META_STORE).put(e.meta);
+            tx.objectStore(BLOB_STORE).put({ id: e.meta.id, blob: e.blob });
+          }
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+        return prepared.map(p => p.meta);
+      }
+
+      async function listVaultItems() {
+        const db = await openVaultDb();
+        const items = await new Promise((resolve, reject) => {
+          const req = db.transaction(META_STORE, 'readonly').objectStore(META_STORE).getAll();
+          req.onsuccess = () => {
+            const list = req.result || [];
+            list.sort((a, b) => b.createdAt - a.createdAt);
+            resolve(list);
+          };
+          req.onerror = () => reject(req.error);
+        });
+        db.close();
+        return items;
+      }
+
+      async function getVaultItemBlob(id) {
+        const db = await openVaultDb();
+        const blob = await new Promise((resolve, reject) => {
+          const req = db.transaction(BLOB_STORE, 'readonly').objectStore(BLOB_STORE).get(id);
+          req.onsuccess = () => resolve(req.result?.blob || null);
+          req.onerror = () => reject(req.error);
+        });
+        db.close();
+        return blob;
+      }
+
+      async function updateVaultItemMeta(id, patch) {
+        const db = await openVaultDb();
+        const updated = await new Promise((resolve, reject) => {
+          const tx = db.transaction(META_STORE, 'readwrite');
+          const store = tx.objectStore(META_STORE);
+          const req = store.get(id);
+          req.onsuccess = () => {
+            const cur = req.result;
+            if (!cur) { resolve(null); return; }
+            const next = Object.assign({}, cur, patch, { updatedAt: Date.now() });
+            store.put(next);
+            tx.oncomplete = () => resolve(next);
+          };
+          req.onerror = () => reject(tx.error);
+        });
+        db.close();
+        return updated;
+      }
+
+      async function deleteVaultItems(ids) {
+        if (!ids.length) return;
+        const db = await openVaultDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction([META_STORE, BLOB_STORE], 'readwrite');
+          for (const id of ids) {
+            tx.objectStore(META_STORE).delete(id);
+            tx.objectStore(BLOB_STORE).delete(id);
+          }
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+      }
+
+      async function clearAllVaultData() {
+        const db = await openVaultDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction([META_STORE, BLOB_STORE], 'readwrite');
+          tx.objectStore(META_STORE).clear();
+          tx.objectStore(BLOB_STORE).clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        const kb = bytes / 1024;
+        if (kb < 1024) return `${kb.toFixed(1)} KB`;
+        const mb = kb / 1024;
+        if (mb < 1024) return `${mb.toFixed(1)} MB`;
+        return `${(mb / 1024).toFixed(2)} GB`;
+      }
+
+      function formatDuration(sec) {
+        if (!sec || !isFinite(sec)) return '0:00';
+        const total = Math.floor(sec);
+        const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+        return h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${m}:${String(s).padStart(2,'0')}`;
+      }
+
+      /* ================= EXPORT BACK (MOVE OUT) & SHARE ================= */
+      const isAppleTouch = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+      async function triggerDirectDownloads(files) {
+        for (let i = 0; i < files.length; i++) {
+          const url = URL.createObjectURL(files[i]);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = files[i].name;
+          a.style.display = 'none';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          if (files.length > 1 && i < files.length - 1) await new Promise(r => setTimeout(r, 220));
+        }
+      }
+
+      async function exportItemsFromVault(items, removeFromVault) {
+        if (!items.length) return { exportedIds: [], cancelled: false };
+        const files = [];
+        for (const item of items) {
+          const blob = await getVaultItemBlob(item.id);
+          if (blob) files.push(new File([blob], item.name, { type: item.mimeType || blob.type || 'application/octet-stream', lastModified: item.createdAt }));
+        }
+        if (!files.length) return { exportedIds: [], cancelled: false };
+
+        const canShare = typeof navigator.canShare === 'function' && typeof navigator.share === 'function' && navigator.canShare({ files });
+        if (isAppleTouch() && canShare) {
+          try {
+            await navigator.share({ files, title: files.length === 1 ? files[0].name : `${files.length} items` });
+          } catch (err) {
+            if (err && err.name === 'AbortError') return { exportedIds: [], cancelled: true };
+            await triggerDirectDownloads(files);
+          }
+        } else if (files.length === 1 && 'showSaveFilePicker' in window) {
+          try {
+            const handle = await window.showSaveFilePicker({ suggestedName: files[0].name });
+            const w = await handle.createWritable();
+            await w.write(files[0]);
+            await w.close();
+          } catch (err) {
+            if (err && err.name === 'AbortError') return { exportedIds: [], cancelled: true };
+            await triggerDirectDownloads(files);
+          }
+        } else {
+          await triggerDirectDownloads(files);
+        }
+
+        const exportedIds = items.map(i => i.id);
+        if (removeFromVault) await deleteVaultItems(exportedIds);
+        return { exportedIds, cancelled: false };
+      }
+
+      async function shareItemExternally(item) {
+        const blob = await getVaultItemBlob(item.id);
+        if (!blob) return;
+        const file = new File([blob], item.name, { type: item.mimeType || blob.type || 'application/octet-stream', lastModified: item.createdAt });
+        if (typeof navigator.canShare === 'function' && typeof navigator.share === 'function' && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file], title: item.name }); return; } catch {}
+        }
+        await triggerDirectDownloads([file]);
+      }
+
+      /* ================= VAULT STATE & GALLERY RENDERING ================= */
+      let vaultItems = [];
+      let thumbUrls = {};
+      let lbBlobUrls = {};
+      let vaultFilter = 'all';
+      let vaultFolder = 'All';
+      let vaultSearchQuery = '';
+      let selectMode = false;
+      let selectedIds = new Set();
+      let lbIndex = null;
+      let lbChromeVisible = true;
+      let lbZoomed = false;
+      let lbPan = { x: 0, y: 0 };
+      let pendingExportItems = [];
+      let pendingDeleteItems = [];
+      let noticeTimer = null;
+
+      function showNotice(msg) {
+        const el = document.getElementById('vault-notice');
+        document.getElementById('vault-notice-text').textContent = msg;
+        el.classList.remove('hidden');
+        if (noticeTimer) clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(() => el.classList.add('hidden'), 4500);
+      }
+
+      function syncThumbnails(loaded) {
+        const next = {};
+        const valid = new Set();
+        for (const it of loaded) {
+          valid.add(it.id);
+          if (thumbUrls[it.id]) next[it.id] = thumbUrls[it.id];
+          else if (it.thumbnailBlob) next[it.id] = URL.createObjectURL(it.thumbnailBlob);
+        }
+        for (const [id, u] of Object.entries(thumbUrls)) {
+          if (!valid.has(id)) URL.revokeObjectURL(u);
+        }
+        thumbUrls = next;
+      }
+
+      function getFilteredItems() {
+        const q = vaultSearchQuery.trim().toLowerCase();
+        return vaultItems.filter(it => {
+          if (vaultFilter === 'favorite' && !it.favorite) return false;
+          if (vaultFilter !== 'all' && vaultFilter !== 'favorite' && it.mediaType !== vaultFilter) return false;
+          if (vaultFolder !== 'All' && it.folder !== vaultFolder) return false;
+          if (q && !it.name.toLowerCase().includes(q) && !it.folder.toLowerCase().includes(q)) return false;
+          return true;
+        });
+      }
+
+      function renderVaultGrid() {
+        const totalSize = vaultItems.reduce((a, b) => a + b.size, 0);
+        document.getElementById('vault-stats').textContent = `${vaultItems.length} items · ${formatBytes(totalSize)} · Offline`;
+
+        // Folders
+        const fSet = new Set(['Personal']);
+        vaultItems.forEach(i => { if (i.folder) fSet.add(i.folder); });
+        const folders = ['All', ...Array.from(fSet)];
+        const fWrap = document.getElementById('vault-folder-tabs');
+        if (folders.length > 1) {
+          fWrap.classList.remove('hidden');
+          fWrap.innerHTML = folders.map(f =>
+            `<button type="button" class="folder-tab ${vaultFolder === f ? 'active' : ''}" data-folder="${escapeHtml(f)}">${escapeHtml(f)}</button>`
+          ).join('');
+          fWrap.querySelectorAll('button').forEach(btn => {
+            btn.onclick = () => { vaultFolder = btn.dataset.folder; renderVaultGrid(); };
+          });
+        } else {
+          fWrap.classList.add('hidden');
+        }
+
+        // Batch bar
+        const batchBar = document.getElementById('vault-batch-bar');
+        if (selectMode && selectedIds.size > 0) {
+          batchBar.classList.remove('hidden');
+          document.getElementById('batch-count').textContent = `${selectedIds.size} selected`;
+        } else {
+          batchBar.classList.add('hidden');
+        }
+
+        const filtered = getFilteredItems();
+        const main = document.getElementById('vault-main');
+
+        if (!filtered.length) {
+          main.innerHTML = `
+            <div class="empty-vault-card">
+              <div style="width:56px;height:56px;margin:0 auto 14px;border-radius:16px;background:var(--bg-elevated);color:var(--accent);display:flex;align-items:center;justify-content:center;">${ICONS.image}</div>
+              <h2 style="font-size:18px;font-weight:700;">${vaultItems.length === 0 ? 'Your Offline Vault Is Empty' : 'No Matching Items'}</h2>
+              <p style="margin-top:8px;font-size:13px;line-height:1.55;color:var(--text-secondary);">
+                ${vaultItems.length === 0
+                  ? 'Import photos, videos, or documents from your iPhone or Mac. Everything stays 100% private and offline on this device.'
+                  : 'Try switching tabs or clearing your search filter.'}
+              </p>
+              ${vaultItems.length === 0 ? `<button type="button" class="btn-primary" id="btn-empty-import" style="width:auto;margin-top:18px;padding:12px 20px;">${ICONS.plus}<span>Import Photos, Videos &amp; Docs</span></button>` : ''}
+            </div>`;
+          const emptyBtn = document.getElementById('btn-empty-import');
+          if (emptyBtn) emptyBtn.onclick = () => document.getElementById('vault-file-input').click();
+          return;
+        }
+
+        const gridEl = document.createElement('div');
+        gridEl.className = 'gallery-grid';
+        filtered.forEach((item, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isSel = selectedIds.has(item.id);
+          btn.className = `grid-tile ${isSel ? 'selected' : ''}`;
+          const thumb = thumbUrls[item.id];
+          let inner = '';
+          if (thumb) {
+            inner = `<img src="${thumb}" alt="${escapeHtml(item.name)}" loading="lazy" />`;
+          } else if (item.mediaType === 'video') {
+            inner = `<div class="tile-doc"><span style="color:var(--accent);">${ICONS.film}</span><span class="tile-doc-name">${escapeHtml(item.name)}</span></div>`;
+          } else {
+            inner = `<div class="tile-doc"><span style="color:var(--accent);">${ICONS.fileText}</span><span class="tile-doc-name">${escapeHtml(item.name)}</span></div>`;
+          }
+          if (item.mediaType === 'video') {
+            inner += `<span class="video-badge">${ICONS.film} ${formatDuration(item.duration)}</span>`;
+          }
+          if (item.favorite) {
+            inner += `<span class="fav-badge">${ICONS.heartFilled}</span>`;
+          }
+          if (selectMode) {
+            inner += `<span class="select-check">${isSel ? ICONS.check : ''}</span>`;
+          }
+          btn.innerHTML = inner;
+          btn.onclick = () => {
+            if (selectMode) {
+              if (selectedIds.has(item.id)) selectedIds.delete(item.id);
+              else selectedIds.add(item.id);
+              renderVaultGrid();
+            } else {
+              openLightbox(idx);
+            }
+          };
+          gridEl.appendChild(btn);
+        });
+        main.innerHTML = '';
+        main.appendChild(gridEl);
+      }
+
+      async function refreshVault() {
+        vaultItems = await listVaultItems();
+        syncThumbnails(vaultItems);
+        renderVaultGrid();
+      }
+
+      async function handleImportFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+        const addBtn = document.getElementById('btn-vault-add');
+        addBtn.disabled = true;
+        addBtn.innerHTML = `${ICONS.plus}<span>Adding...</span>`;
+        try {
+          const targetFolder = vaultFolder === 'All' ? 'Personal' : vaultFolder;
+          const added = await importFilesToVault(files, targetFolder);
+          await refreshVault();
+          const hasMedia = added.some(i => i.mediaType === 'image' || i.mediaType === 'video');
+          showNotice(hasMedia
+            ? `Added ${added.length} item${added.length > 1 ? 's' : ''} offline. Delete originals from Apple Photos if hiding them.`
+            : `Added ${added.length} file${added.length > 1 ? 's' : ''} to offline vault.`);
+        } finally {
+          addBtn.disabled = false;
+          addBtn.innerHTML = `${ICONS.plus}<span>Add</span>`;
+        }
+      }
+
+      /* ================= SWIPEABLE LIGHTBOX ================= */
+      const lbEl = document.getElementById('lightbox');
+      const lbSlide = document.getElementById('lb-slide');
+      const lbStage = document.getElementById('lb-stage');
+
+      async function ensureItemBlobUrl(item) {
+        if (!item) return null;
+        if (lbBlobUrls[item.id]) return lbBlobUrls[item.id];
+        const blob = await getVaultItemBlob(item.id);
+        if (!blob) return null;
+        const url = URL.createObjectURL(blob);
+        lbBlobUrls[item.id] = url;
+        return url;
+      }
+
+      function closeLightbox() {
+        const v = lbSlide.querySelector('video');
+        if (v && !v.paused) v.pause();
+        Object.values(lbBlobUrls).forEach(u => URL.revokeObjectURL(u));
+        lbBlobUrls = {};
+        lbIndex = null;
+        lbEl.classList.add('hidden');
+      }
+
+      async function renderLightboxSlide() {
+        const filtered = getFilteredItems();
+        if (!filtered.length || lbIndex === null) { closeLightbox(); return; }
+        if (lbIndex >= filtered.length) lbIndex = filtered.length - 1;
+        if (lbIndex < 0) lbIndex = 0;
+
+        const item = filtered[lbIndex];
+        lbZoomed = false;
+        lbPan = { x: 0, y: 0 };
+        document.getElementById('lb-info-pop').classList.add('hidden');
+
+        document.getElementById('lb-title').textContent = item.name;
+        document.getElementById('lb-meta').textContent = `${lbIndex + 1} of ${filtered.length} · ${formatBytes(item.size)}`;
+
+        const zoomBtn = document.getElementById('lb-zoom-btn');
+        if (item.mediaType === 'image') {
+          zoomBtn.classList.remove('hidden');
+          zoomBtn.innerHTML = ICONS.zoomIn;
+        } else {
+          zoomBtn.classList.add('hidden');
+        }
+
+        document.getElementById('lb-prev').classList.toggle('hidden', lbIndex <= 0);
+        document.getElementById('lb-next').classList.toggle('hidden', lbIndex >= filtered.length - 1);
+
+        document.getElementById('lb-fav-btn').innerHTML = `${item.favorite ? ICONS.heartFilled : ICONS.heart}<span>Favorite</span>`;
+
+        // Filmstrip
+        const strip = document.getElementById('lb-strip');
+        if (filtered.length > 1) {
+          strip.classList.remove('hidden');
+          strip.innerHTML = filtered.map((it, idx) => {
+            const t = thumbUrls[it.id];
+            return `<button type="button" class="lb-thumb ${idx === lbIndex ? 'active' : ''}" data-idx="${idx}" aria-label="${escapeHtml(it.name)}">
+              ${t ? `<img src="${t}" alt="" />` : ICONS.fileText}
+            </button>`;
+          }).join('');
+          strip.querySelectorAll('button').forEach(b => {
+            b.onclick = () => {
+              const v = lbSlide.querySelector('video');
+              if (v && !v.paused) v.pause();
+              lbIndex = Number(b.dataset.idx);
+              renderLightboxSlide();
+            };
+          });
+          const activeThumb = strip.querySelector('.lb-thumb.active');
+          if (activeThumb) activeThumb.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        } else {
+          strip.classList.add('hidden');
+        }
+
+        lbSlide.innerHTML = '<div style="font-size:13px;color:#94a3b8;">Loading from device vault...</div>';
+
+        const activeUrl = await ensureItemBlobUrl(item);
+        // Preload neighbors
+        ensureItemBlobUrl(filtered[lbIndex - 1]);
+        ensureItemBlobUrl(filtered[lbIndex + 1]);
+
+        // Re-check in case user swiped away while loading
+        const latestItem = getFilteredItems()[lbIndex];
+        if (!latestItem || latestItem.id !== item.id) return;
+
+        if (!activeUrl) {
+          lbSlide.innerHTML = '<div style="font-size:13px;color:#fb7185;">Could not read file from local storage.</div>';
+          return;
+        }
+
+        if (item.mediaType === 'image') {
+          lbSlide.innerHTML = `<img src="${activeUrl}" alt="${escapeHtml(item.name)}" class="lb-img" id="lb-active-img" draggable="false" />`;
+        } else if (item.mediaType === 'video') {
+          const posterAttr = thumbUrls[item.id] ? `poster="${thumbUrls[item.id]}"` : '';
+          lbSlide.innerHTML = `
+            <div class="lb-video-wrap">
+              <video id="lb-active-video" class="lb-video" src="${activeUrl}" controls playsinline preload="metadata" ${posterAttr}></video>
+              <div class="lb-video-actions">
+                <button type="button" class="lb-ghost-btn" id="btn-native-fs">${ICONS.maximize}<span>Native Player Fullscreen</span></button>
+                <button type="button" class="lb-ghost-btn" id="btn-ext-player">${ICONS.external}<span>Open in Other Player / Share</span></button>
+              </div>
+            </div>`;
+          document.getElementById('btn-native-fs').onclick = () => {
+            const v = document.getElementById('lb-active-video');
+            if (!v) return;
+            if (typeof v.webkitEnterFullscreen === 'function') v.webkitEnterFullscreen();
+            else if (v.requestFullscreen) v.requestFullscreen().catch(() => {});
+          };
+          document.getElementById('btn-ext-player').onclick = () => shareItemExternally(item);
+        } else if (item.mimeType === 'application/pdf' || /\.pdf$/i.test(item.name)) {
+          lbSlide.innerHTML = `
+            <div class="lb-pdf-wrap">
+              <iframe src="${activeUrl}" title="${escapeHtml(item.name)}"></iframe>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 8px;font-size:12px;color:#cbd5e1;">
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.name)}</span>
+                <button type="button" class="lb-ghost-btn" id="btn-pdf-open">${ICONS.external}<span>Open in Files / Books</span></button>
+              </div>
+            </div>`;
+          document.getElementById('btn-pdf-open').onclick = () => shareItemExternally(item);
+        } else {
+          const isText = item.mimeType.startsWith('text/') || item.mimeType === 'application/json' || /\.(txt|md|csv|json|log|xml|yaml|yml)$/i.test(item.name);
+          if (isText) {
+            const blob = await getVaultItemBlob(item.id);
+            const txt = blob ? await blob.slice(0, 200000).text() : '';
+            lbSlide.innerHTML = `
+              <div class="lb-text-wrap">
+                <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.12);font-size:12px;color:#cbd5e1;">
+                  <span>${escapeHtml(item.name)}</span>
+                  <button type="button" id="btn-txt-open" style="color:#38bdf8;font-weight:600;">Open Externally</button>
+                </div>
+                <pre>${escapeHtml(txt)}</pre>
+              </div>`;
+            document.getElementById('btn-txt-open').onclick = () => shareItemExternally(item);
+          } else {
+            lbSlide.innerHTML = `
+              <div class="lb-doc-card">
+                <div style="width:52px;height:52px;margin:0 auto 12px;border-radius:14px;background:rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;color:#38bdf8;">${ICONS.fileText}</div>
+                <h3 style="font-size:15px;font-weight:700;word-break:break-word;">${escapeHtml(item.name)}</h3>
+                <p style="margin-top:4px;font-size:12px;color:#94a3b8;">${escapeHtml(item.mimeType)} · ${formatBytes(item.size)}</p>
+                <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px;">
+                  <button type="button" class="lb-ghost-btn" id="btn-doc-open" style="justify-content:center;">${ICONS.external}<span>Open in Device App</span></button>
+                  <button type="button" class="btn-primary" id="btn-doc-moveout">${ICONS.upload}<span>Move Out of Vault</span></button>
+                </div>
+              </div>`;
+            document.getElementById('btn-doc-open').onclick = () => shareItemExternally(item);
+            document.getElementById('btn-doc-moveout').onclick = () => openExportModal([item]);
+          }
+        }
+      }
+
+      function openLightbox(idx) {
+        lbIndex = idx;
+        lbChromeVisible = true;
+        document.getElementById('lb-top').classList.remove('chrome-hidden');
+        document.getElementById('lb-bottom').classList.remove('chrome-hidden');
+        lbEl.classList.remove('hidden');
+        renderLightboxSlide();
+      }
+
+      // Lightbox swipe / zoom / pan pointer handling
+      const lbGesture = { active: false, startX: 0, startY: 0, lastX: 0, lastY: 0, axis: 'none', moved: false, dragX: 0, dragY: 0 };
+
+      lbStage.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        const target = e.target;
+        if (target.closest('button, a, iframe')) return;
+        if (target.tagName === 'VIDEO') {
+          const rect = target.getBoundingClientRect();
+          if (e.clientY >= rect.bottom - 64) return; // Let native video controls handle scrub/play/AirPlay
+        }
+        lbGesture.active = true;
+        lbGesture.startX = lbGesture.lastX = e.clientX;
+        lbGesture.startY = lbGesture.lastY = e.clientY;
+        lbGesture.axis = 'none';
+        lbGesture.moved = false;
+        lbGesture.dragX = 0;
+        lbGesture.dragY = 0;
+        lbSlide.style.transition = 'none';
+      });
+
+      lbStage.addEventListener('pointermove', (e) => {
+        if (!lbGesture.active) return;
+        const dx = e.clientX - lbGesture.startX;
+        const dy = e.clientY - lbGesture.startY;
+        if (Math.hypot(dx, dy) > 8) lbGesture.moved = true;
+
+        const curItem = getFilteredItems()[lbIndex];
+        if (lbZoomed && curItem?.mediaType === 'image') {
+          lbPan.x = Math.max(-220, Math.min(220, lbPan.x + (e.clientX - lbGesture.lastX)));
+          lbPan.y = Math.max(-220, Math.min(220, lbPan.y + (e.clientY - lbGesture.lastY)));
+          lbGesture.lastX = e.clientX;
+          lbGesture.lastY = e.clientY;
+          const img = document.getElementById('lb-active-img');
+          if (img) img.style.transform = `scale(2) translate3d(${lbPan.x / 2}px, ${lbPan.y / 2}px, 0)`;
+          return;
+        }
+
+        if (lbGesture.axis === 'none' && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+          lbGesture.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+        }
+
+        const total = getFilteredItems().length;
+        if (lbGesture.axis === 'x') {
+          const edge = (lbIndex === 0 && dx > 0) || (lbIndex === total - 1 && dx < 0);
+          lbGesture.dragX = edge ? dx * 0.3 : dx;
+        } else if (lbGesture.axis === 'y' && dy > 0) {
+          lbGesture.dragY = dy;
+        }
+        lbSlide.style.transform = `translate3d(${lbGesture.dragX}px, ${lbGesture.dragY}px, 0)`;
+        lbEl.style.background = `rgba(5, 7, 12, ${Math.max(0.35, 0.98 - lbGesture.dragY / 380)})`;
+      });
+
+      function endLbGesture() {
+        if (!lbGesture.active) return;
+        lbGesture.active = false;
+        const filtered = getFilteredItems();
+        lbSlide.style.transition = 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)';
+        lbSlide.style.transform = 'translate3d(0,0,0)';
+        lbEl.style.background = 'rgba(5, 7, 12, 0.98)';
+
+        if (!lbZoomed) {
+          if (lbGesture.axis === 'x') {
+            if (lbGesture.dragX < -65 && lbIndex < filtered.length - 1) {
+              const v = lbSlide.querySelector('video'); if (v && !v.paused) v.pause();
+              lbIndex++;
+              renderLightboxSlide();
+              return;
+            }
+            if (lbGesture.dragX > 65 && lbIndex > 0) {
+              const v = lbSlide.querySelector('video'); if (v && !v.paused) v.pause();
+              lbIndex--;
+              renderLightboxSlide();
+              return;
+            }
+          } else if (lbGesture.axis === 'y' && lbGesture.dragY > 110) {
+            closeLightbox();
+            return;
+          }
+        }
+      }
+
+      lbStage.addEventListener('pointerup', endLbGesture);
+      lbStage.addEventListener('pointercancel', endLbGesture);
+
+      lbSlide.addEventListener('click', (e) => {
+        if (lbGesture.moved || e.target.closest('button, a, video, iframe')) return;
+        const cur = getFilteredItems()[lbIndex];
+        if (cur?.mediaType === 'image') {
+          lbChromeVisible = !lbChromeVisible;
+          document.getElementById('lb-top').classList.toggle('chrome-hidden', !lbChromeVisible);
+          document.getElementById('lb-bottom').classList.toggle('chrome-hidden', !lbChromeVisible);
+        }
+      });
+
+      lbSlide.addEventListener('dblclick', () => {
+        const cur = getFilteredItems()[lbIndex];
+        if (cur?.mediaType !== 'image') return;
+        toggleImageZoom();
+      });
+
+      function toggleImageZoom() {
+        lbZoomed = !lbZoomed;
+        lbPan = { x: 0, y: 0 };
+        const img = document.getElementById('lb-active-img');
+        if (img) img.style.transform = lbZoomed ? 'scale(2)' : 'scale(1)';
+        document.getElementById('lb-zoom-btn').innerHTML = lbZoomed ? ICONS.zoomOut : ICONS.zoomIn;
+      }
+
+      /* ================= SETTINGS, PIN PAD & VAULT UI WIRING ================= */
+      function renderCustomizationGrids(prefix) {
+        const iconGrid = document.getElementById(`${prefix}-icon-grid`);
+        iconGrid.innerHTML = Object.values(APP_ICON_PRESETS).map(p =>
+          `<button type="button" class="choice-card ${settings.appIcon === p.id ? 'active' : ''}" data-icon="${p.id}">
+            <div style="width:${prefix === 'gs' ? 42 : 34}px;height:${prefix === 'gs' ? 42 : 34}px;border-radius:10px;overflow:hidden;">${renderAppIconSvg(p.id)}</div>
+            <span>${p.name}</span>
+          </button>`
+        ).join('');
+        iconGrid.querySelectorAll('button').forEach(b => b.onclick = () => {
+          updateSettings({ appIcon: b.dataset.icon });
+          renderCustomizationGrids('gs');
+          renderCustomizationGrids('vs');
+        });
+
+        const themeGrid = document.getElementById(`${prefix}-theme-grid`);
+        themeGrid.innerHTML = Object.values(APP_THEMES).map(t =>
+          `<button type="button" class="choice-row ${settings.theme === t.id ? 'active' : ''}" data-theme="${t.id}">
+            <span style="display:flex;align-items:center;gap:6px;min-width:0;">
+              <span style="width:14px;height:14px;border-radius:999px;background:${t.bgPage};border:1px solid ${t.accent};box-shadow:inset 0 0 0 3px ${t.accent};flex-shrink:0;"></span>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.name}</span>
+            </span>
+          </button>`
+        ).join('');
+        themeGrid.querySelectorAll('button').forEach(b => b.onclick = () => {
+          updateSettings({ theme: b.dataset.theme });
+          renderCustomizationGrids('gs');
+          renderCustomizationGrids('vs');
+        });
+
+        const ballGrid = document.getElementById(`${prefix}-ball-grid`);
+        ballGrid.innerHTML = Object.values(BALL_STYLES).map(bs =>
+          `<button type="button" class="choice-row ${settings.ballStyle === bs.id ? 'active' : ''}" data-ball="${bs.id}">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${prefix === 'gs' ? bs.name : bs.name.split(' ')[0]}</span>
+            <span style="display:flex;">${bs.colors.slice(0,3).map(c => `<span style="width:12px;height:12px;border-radius:999px;background:${c};margin-left:-3px;border:1px solid rgba(0,0,0,0.2);"></span>`).join('')}</span>
+          </button>`
+        ).join('');
+        ballGrid.querySelectorAll('button').forEach(b => b.onclick = () => {
+          updateSettings({ ballStyle: b.dataset.ball });
+          renderCustomizationGrids('gs');
+          renderCustomizationGrids('vs');
+        });
+      }
+
+      function syncHeaderUI() {
+        document.getElementById('hud-icon-slot').innerHTML = renderAppIconSvg(settings.appIcon, 36);
+        document.getElementById('gs-icon-hold-target').innerHTML = renderAppIconSvg(settings.appIcon, 42);
+        document.getElementById('btn-sound').innerHTML = settings.soundEnabled ? ICONS.volumeOn : ICONS.volumeOff;
+        document.getElementById('gs-sound-switch').classList.toggle('on', settings.soundEnabled);
+        document.getElementById('gs-sound-switch').setAttribute('aria-checked', String(settings.soundEnabled));
+        document.getElementById('gs-aim-switch').classList.toggle('on', settings.aimGuideEnabled);
+        document.getElementById('gs-aim-switch').setAttribute('aria-checked', String(settings.aimGuideEnabled));
+        document.getElementById('vs-autolock-switch').classList.toggle('on', settings.autoLockOnHide);
+        document.getElementById('vs-autolock-switch').setAttribute('aria-checked', String(settings.autoLockOnHide));
+        document.getElementById('gs-best-label').textContent = settings.highScore.toLocaleString();
+        document.getElementById('hud-record').textContent = `Lvl ${game.level} · Best ${settings.highScore.toLocaleString()}`;
+
+        const tip = document.getElementById('gs-onboarding-tip');
+        tip.classList.toggle('hidden', settings.pinConfigured || settings.hideOnboardingHint);
+      }
+
+      // Secret Trigger Logic
+      let tapCount = 0, tapTimer = null, holdTimer = null;
+      function registerSecretTap(required) {
+        tapCount++;
+        if (tapTimer) clearTimeout(tapTimer);
+        if (tapCount >= required) {
+          tapCount = 0;
+          document.getElementById('game-settings-modal').classList.add('hidden');
+          openPinModal();
+          return;
+        }
+        tapTimer = setTimeout(() => { tapCount = 0; }, 1500);
+      }
+
+      const gsIconTarget = document.getElementById('gs-icon-hold-target');
+      gsIconTarget.addEventListener('pointerdown', () => {
+        if (settings.secretTrigger !== 'icon-hold') return;
+        holdTimer = setTimeout(() => {
+          document.getElementById('game-settings-modal').classList.add('hidden');
+          openPinModal();
+        }, 1200);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+        gsIconTarget.addEventListener(ev, () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } })
+      );
+
+      document.getElementById('gs-version-btn').onclick = () => {
+        if (settings.secretTrigger === 'version-triple') registerSecretTap(3);
+      };
+      document.getElementById('gs-sound-label').onclick = () => {
+        if (settings.secretTrigger === 'sound-5x') registerSecretTap(5);
+      };
+
+      // PIN Modal
+      let pinDigits = '';
+      function renderPinDots(isError = false) {
+        const wrap = document.getElementById('pin-dots');
+        const count = Math.max(4, pinDigits.length);
+        wrap.innerHTML = Array.from({ length: count }, (_, i) =>
+          `<span class="pin-dot ${i < pinDigits.length ? 'filled' : ''} ${isError ? 'err' : ''}"></span>`
+        ).join('');
+        wrap.classList.toggle('shake', isError);
+      }
+
+      function openPinModal() {
+        pinDigits = '';
+        document.getElementById('pin-default-hint').classList.toggle('hidden', settings.pinConfigured);
+        renderPinDots(false);
+        document.getElementById('pin-modal').classList.remove('hidden');
+      }
+
+      function closePinModal() {
+        document.getElementById('pin-modal').classList.add('hidden');
+        pinDigits = '';
+      }
+
+      async function enterVault() {
+        closePinModal();
+        appMode = 'vault';
+        document.getElementById('game-view').classList.add('hidden');
+        document.getElementById('vault-view').classList.remove('hidden');
+        await refreshVault();
+      }
+
+      function lockVault() {
+        closeLightbox();
+        document.getElementById('vault-settings-modal').classList.add('hidden');
+        document.getElementById('vault-view').classList.add('hidden');
+        document.getElementById('game-view').classList.remove('hidden');
+        appMode = 'game';
+      }
+
+      async function checkPinSubmit(force = false) {
+        if (pinDigits.length < 4) return;
+        const ok = await verifyPin(pinDigits, settings.pinHash);
+        if (ok) { enterVault(); return; }
+        if (force || pinDigits.length >= 6) {
+          renderPinDots(true);
+          setTimeout(() => { pinDigits = ''; renderPinDots(false); }, 380);
+        }
+      }
+
+      // Build PIN Keypad
+      const pinGrid = document.getElementById('pin-grid');
+      ['1','2','3','4','5','6','7','8','9','OK','0','DEL'].forEach(key => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `pin-key ${key === 'OK' ? 'ok' : ''}`;
+        b.innerHTML = key === 'DEL' ? ICONS.backspace : key;
+        b.onclick = () => {
+          if (key === 'OK') checkPinSubmit(true);
+          else if (key === 'DEL') { pinDigits = pinDigits.slice(0, -1); renderPinDots(false); }
+          else if (pinDigits.length < 6) { pinDigits += key; renderPinDots(false); checkPinSubmit(false); }
+        };
+        pinGrid.appendChild(b);
+      });
+
+      // Vault Settings Trigger List
+      function renderVaultTriggerList() {
+        const list = document.getElementById('vs-trigger-list');
+        const opts = [
+          ['version-triple', 'Triple-tap "Version 1.4.2" footer'],
+          ['icon-hold', 'Press & hold Game Settings icon (1.2s)'],
+          ['sound-5x', 'Tap "Sound Effects" label 5 times']
+        ];
+        list.innerHTML = opts.map(([m, label]) =>
+          `<button type="button" class="choice-row ${settings.secretTrigger === m ? 'active' : ''}" data-trig="${m}">
+            <span>${label}</span>
+            ${settings.secretTrigger === m ? `<span style="color:var(--accent);">${ICONS.check}</span>` : ''}
+          </button>`
+        ).join('');
+        list.querySelectorAll('button').forEach(b => b.onclick = () => {
+          updateSettings({ secretTrigger: b.dataset.trig });
+          renderVaultTriggerList();
+        });
+      }
+
+      function openExportModal(items) {
+        pendingExportItems = items;
+        document.getElementById('export-modal-title').textContent =
+          items.length === 1 ? 'Export Back to Device' : `Export ${items.length} Items Back`;
+        document.getElementById('export-move-out-check').checked = true;
+        document.getElementById('btn-export-confirm').textContent = 'Move Out';
+        document.getElementById('export-modal').classList.remove('hidden');
+      }
+
+      function openDeleteModal(items) {
+        pendingDeleteItems = items;
+        document.getElementById('delete-modal-text').textContent = items.length === 1
+          ? `"${items[0].name}" will be permanently removed from this offline vault.`
+          : `Permanently remove ${items.length} selected items from this offline vault?`;
+        document.getElementById('delete-modal').classList.remove('hidden');
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      }
+
+      /* ================= BIND ALL STATIC BUTTONS & KEYBOARD ================= */
+      function initStaticUI() {
+        document.getElementById('btn-restart').innerHTML = ICONS.refresh;
+        document.getElementById('btn-game-settings').innerHTML = ICONS.settings;
+        document.getElementById('btn-gs-close').innerHTML = ICONS.close;
+        document.getElementById('gs-sound-icon').innerHTML = ICONS.volumeOn;
+        document.getElementById('gs-reset-icon').innerHTML = ICONS.refresh;
+        document.getElementById('gs-install-icon').innerHTML = ICONS.download;
+        document.getElementById('btn-install-close').innerHTML = ICONS.close;
+        document.getElementById('btn-pin-close').innerHTML = ICONS.close;
+        document.getElementById('btn-vs-close').innerHTML = ICONS.close;
+
+        document.getElementById('vault-shield-icon').innerHTML = ICONS.shield;
+        document.getElementById('btn-vault-search').innerHTML = ICONS.search;
+        document.getElementById('search-icon-slot').innerHTML = ICONS.search;
+        document.getElementById('btn-search-clear').innerHTML = ICONS.close;
+        document.getElementById('btn-vault-select').innerHTML = `${ICONS.checkSquare}<span>Select</span>`;
+        document.getElementById('btn-vault-add').innerHTML = `${ICONS.plus}<span>Add</span>`;
+        document.getElementById('btn-vault-settings').innerHTML = ICONS.settings;
+        document.getElementById('btn-vault-lock').innerHTML = `${ICONS.lock}<span>Lock</span>`;
+        document.getElementById('btn-notice-close').innerHTML = ICONS.close;
+        document.getElementById('btn-batch-export').innerHTML = `${ICONS.upload}<span>Move Out</span>`;
+        document.getElementById('btn-batch-folder').innerHTML = `${ICONS.folderPlus}<span>Folder</span>`;
+        document.getElementById('btn-batch-delete').innerHTML = `${ICONS.trash}<span>Delete</span>`;
+
+        document.getElementById('lb-close').innerHTML = `${ICONS.arrowLeft}<span>Gallery</span>`;
+        document.getElementById('lb-info-btn').innerHTML = ICONS.info;
+        document.getElementById('lb-prev').innerHTML = ICONS.chevLeft;
+        document.getElementById('lb-next').innerHTML = ICONS.chevRight;
+        document.getElementById('lb-export-btn').innerHTML = `${ICONS.upload}<span>Move Out</span>`;
+        document.getElementById('lb-share-btn').innerHTML = `${ICONS.share}<span>Share / Open</span>`;
+        document.getElementById('lb-delete-btn').innerHTML = `${ICONS.trash}<span>Delete</span>`;
+
+        // Game controls
+        document.getElementById('btn-sound').onclick = () => updateSettings({ soundEnabled: !settings.soundEnabled });
+        document.getElementById('btn-restart').onclick = () => startNewGame(1, false);
+        document.getElementById('btn-swap').onclick = swapBalls;
+        document.getElementById('overlay-action-btn').onclick = () =>
+          game.status === 'LEVEL_CLEAR' ? startNewGame(game.level + 1, true) : startNewGame(1, false);
+
+        document.getElementById('btn-game-settings').onclick = () => {
+          renderCustomizationGrids('gs');
+          syncHeaderUI();
+          document.getElementById('game-settings-modal').classList.remove('hidden');
+        };
+        document.getElementById('btn-gs-close').onclick = () => document.getElementById('game-settings-modal').classList.add('hidden');
+        document.getElementById('game-settings-modal').onclick = (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden'); };
+
+        document.getElementById('gs-sound-switch').onclick = () => updateSettings({ soundEnabled: !settings.soundEnabled });
+        document.getElementById('gs-aim-switch').onclick = () => updateSettings({ aimGuideEnabled: !settings.aimGuideEnabled });
+        document.getElementById('gs-reset-score').onclick = () => {
+          updateSettings({ highScore: 0, bestLevel: 1 });
+          document.getElementById('gs-best-label').textContent = 'Cleared';
+          setTimeout(() => syncHeaderUI(), 1600);
+        };
+        document.getElementById('btn-hide-onboarding').onclick = () => updateSettings({ hideOnboardingHint: true });
+
+        document.getElementById('btn-save-device').onclick = () => document.getElementById('install-guide-modal').classList.remove('hidden');
+        ['btn-install-close', 'btn-install-ok'].forEach(id => {
+          document.getElementById(id).onclick = () => document.getElementById('install-guide-modal').classList.add('hidden');
+        });
+        document.getElementById('install-guide-modal').onclick = (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden'); };
+
+        document.getElementById('btn-pin-close').onclick = closePinModal;
+        document.getElementById('pin-modal').onclick = (e) => { if (e.target === e.currentTarget) closePinModal(); };
+
+        // Vault controls
+        document.getElementById('btn-vault-lock').onclick = lockVault;
+        document.getElementById('btn-vault-add').onclick = () => document.getElementById('vault-file-input').click();
+        document.getElementById('vault-file-input').onchange = (e) => {
+          if (e.target.files?.length) { handleImportFiles(e.target.files); e.target.value = ''; }
+        };
+        document.getElementById('btn-vault-search').onclick = () => {
+          const wrap = document.getElementById('vault-search-wrap');
+          wrap.classList.toggle('hidden');
+          if (!wrap.classList.contains('hidden')) document.getElementById('vault-search-input').focus();
+        };
+        document.getElementById('vault-search-input').oninput = (e) => {
+          vaultSearchQuery = e.target.value;
+          document.getElementById('btn-search-clear').classList.toggle('hidden', !vaultSearchQuery);
+          renderVaultGrid();
+        };
+        document.getElementById('btn-search-clear').onclick = () => {
+          vaultSearchQuery = '';
+          document.getElementById('vault-search-input').value = '';
+          document.getElementById('btn-search-clear').classList.add('hidden');
+          renderVaultGrid();
+        };
+
+        document.querySelectorAll('#vault-filter-tabs .seg-tab').forEach(tab => {
+          tab.onclick = () => {
+            vaultFilter = tab.dataset.filter;
+            document.querySelectorAll('#vault-filter-tabs .seg-tab').forEach(t => t.classList.toggle('active', t === tab));
+            renderVaultGrid();
+          };
+        });
+
+        document.getElementById('btn-vault-select').onclick = () => {
+          selectMode = !selectMode;
+          selectedIds.clear();
+          const btn = document.getElementById('btn-vault-select');
+          btn.classList.toggle('primary', selectMode);
+          btn.innerHTML = `${ICONS.checkSquare}<span>${selectMode ? 'Done' : 'Select'}</span>`;
+          renderVaultGrid();
+        };
+
+        document.getElementById('btn-notice-close').onclick = () => document.getElementById('vault-notice').classList.add('hidden');
+
+        // Drag & Drop on Mac
+        const vaultEl = document.getElementById('vault-view');
+        vaultEl.addEventListener('dragover', (e) => { e.preventDefault(); document.getElementById('drop-overlay').classList.remove('hidden'); });
+        vaultEl.addEventListener('dragleave', (e) => { if (e.target === vaultEl) document.getElementById('drop-overlay').classList.add('hidden'); });
+        vaultEl.addEventListener('drop', (e) => {
+          e.preventDefault();
+          document.getElementById('drop-overlay').classList.add('hidden');
+          if (e.dataTransfer.files?.length) handleImportFiles(e.dataTransfer.files);
+        });
+
+        // Batch actions
+        document.getElementById('btn-batch-export').onclick = () => openExportModal(vaultItems.filter(i => selectedIds.has(i.id)));
+        document.getElementById('btn-batch-delete').onclick = () => openDeleteModal(vaultItems.filter(i => selectedIds.has(i.id)));
+        document.getElementById('btn-batch-folder').onclick = () => {
+          const fSet = new Set(['Personal']);
+          vaultItems.forEach(i => { if (i.folder) fSet.add(i.folder); });
+          const list = document.getElementById('folder-existing-list');
+          list.innerHTML = Array.from(fSet).map(f => `<button type="button" class="folder-tab" data-f="${escapeHtml(f)}">${escapeHtml(f)}</button>`).join('');
+          list.querySelectorAll('button').forEach(b => b.onclick = () => moveBatchToFolder(b.dataset.f));
+          document.getElementById('folder-new-input').value = '';
+          document.getElementById('folder-modal').classList.remove('hidden');
+        };
+        document.getElementById('btn-folder-move').onclick = () => moveBatchToFolder(document.getElementById('folder-new-input').value);
+        document.getElementById('folder-modal').onclick = (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden'); };
+
+        async function moveBatchToFolder(name) {
+          const trimmed = (name || '').trim();
+          if (!trimmed) return;
+          for (const id of selectedIds) await updateVaultItemMeta(id, { folder: trimmed });
+          document.getElementById('folder-modal').classList.add('hidden');
+          selectMode = false;
+          selectedIds.clear();
+          document.getElementById('btn-vault-select').classList.remove('primary');
+          document.getElementById('btn-vault-select').innerHTML = `${ICONS.checkSquare}<span>Select</span>`;
+          await refreshVault();
+          showNotice(`Moved items to "${trimmed}".`);
+        }
+
+        // Export & Delete Confirmations
+        document.getElementById('export-move-out-check').onchange = (e) => {
+          document.getElementById('btn-export-confirm').textContent = e.target.checked ? 'Move Out' : 'Export Copy';
+        };
+        document.getElementById('btn-export-cancel').onclick = () => document.getElementById('export-modal').classList.add('hidden');
+        document.getElementById('export-modal').onclick = (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden'); };
+        document.getElementById('btn-export-confirm').onclick = async () => {
+          const moveOut = document.getElementById('export-move-out-check').checked;
+          const btn = document.getElementById('btn-export-confirm');
+          btn.disabled = true;
+          btn.textContent = 'Exporting...';
+          try {
+            const res = await exportItemsFromVault(pendingExportItems, moveOut);
+            document.getElementById('export-modal').classList.add('hidden');
+            if (!res.cancelled) {
+              selectMode = false;
+              selectedIds.clear();
+              document.getElementById('btn-vault-select').classList.remove('primary');
+              document.getElementById('btn-vault-select').innerHTML = `${ICONS.checkSquare}<span>Select</span>`;
+              if (moveOut) {
+                await refreshVault();
+                if (!lbEl.classList.contains('hidden')) renderLightboxSlide();
+                showNotice(`Moved ${res.exportedIds.length} item${res.exportedIds.length > 1 ? 's' : ''} back to device.`);
+              } else {
+                showNotice(`Exported ${res.exportedIds.length} item${res.exportedIds.length > 1 ? 's' : ''}.`);
+              }
+            }
+          } finally {
+            btn.disabled = false;
+          }
+        };
+
+        document.getElementById('btn-delete-cancel').onclick = () => document.getElementById('delete-modal').classList.add('hidden');
+        document.getElementById('delete-modal').onclick = (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden'); };
+        document.getElementById('btn-delete-confirm').onclick = async () => {
+          const ids = pendingDeleteItems.map(i => i.id);
+          await deleteVaultItems(ids);
+          document.getElementById('delete-modal').classList.add('hidden');
+          selectMode = false;
+          selectedIds.clear();
+          document.getElementById('btn-vault-select').classList.remove('primary');
+          document.getElementById('btn-vault-select').innerHTML = `${ICONS.checkSquare}<span>Select</span>`;
+          await refreshVault();
+          if (!lbEl.classList.contains('hidden')) renderLightboxSlide();
+          showNotice(`Deleted ${ids.length} item${ids.length > 1 ? 's' : ''}.`);
+        };
+
+        // Lightbox Actions
+        document.getElementById('lb-close').onclick = closeLightbox;
+        document.getElementById('lb-prev').onclick = () => {
+          const v = lbSlide.querySelector('video'); if (v && !v.paused) v.pause();
+          if (lbIndex > 0) { lbIndex--; renderLightboxSlide(); }
+        };
+        document.getElementById('lb-next').onclick = () => {
+          const v = lbSlide.querySelector('video'); if (v && !v.paused) v.pause();
+          if (lbIndex < getFilteredItems().length - 1) { lbIndex++; renderLightboxSlide(); }
+        };
+        document.getElementById('lb-zoom-btn').onclick = toggleImageZoom;
+        document.getElementById('lb-info-btn').onclick = () => {
+          const pop = document.getElementById('lb-info-pop');
+          const cur = getFilteredItems()[lbIndex];
+          if (!cur) return;
+          pop.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <strong>File Details</strong>
+              <button type="button" id="lb-info-close" style="color:#94a3b8;">${ICONS.close}</button>
+            </div>
+            <p style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Name: ${escapeHtml(cur.name)}</p>
+            <p>Type: ${escapeHtml(cur.mimeType)}</p>
+            <p>Size: ${formatBytes(cur.size)}</p>
+            ${cur.width && cur.height ? `<p>Dimensions: ${cur.width} × ${cur.height}</p>` : ''}
+            ${cur.duration ? `<p>Duration: ${formatDuration(cur.duration)}</p>` : ''}
+            <p>Folder: ${escapeHtml(cur.folder)}</p>
+            <p>Added: ${new Date(cur.createdAt).toLocaleString()}</p>`;
+          pop.classList.toggle('hidden');
+          const cb = document.getElementById('lb-info-close');
+          if (cb) cb.onclick = () => pop.classList.add('hidden');
+        };
+        document.getElementById('lb-export-btn').onclick = () => { const c = getFilteredItems()[lbIndex]; if (c) openExportModal([c]); };
+        document.getElementById('lb-share-btn').onclick = () => { const c = getFilteredItems()[lbIndex]; if (c) shareItemExternally(c); };
+        document.getElementById('lb-delete-btn').onclick = () => { const c = getFilteredItems()[lbIndex]; if (c) openDeleteModal([c]); };
+        document.getElementById('lb-fav-btn').onclick = async () => {
+          const c = getFilteredItems()[lbIndex];
+          if (!c) return;
+          const updated = await updateVaultItemMeta(c.id, { favorite: !c.favorite });
+          if (updated) {
+            vaultItems = vaultItems.map(x => x.id === c.id ? updated : x);
+            renderVaultGrid();
+            document.getElementById('lb-fav-btn').innerHTML = `${updated.favorite ? ICONS.heartFilled : ICONS.heart}<span>Favorite</span>`;
+          }
+        };
+
+        // Vault Settings
+        document.getElementById('btn-vault-settings').onclick = () => {
+          renderVaultTriggerList();
+          renderCustomizationGrids('vs');
+          syncHeaderUI();
+          document.getElementById('vs-pin-msg').textContent = settings.pinConfigured ? 'Custom passcode active' : 'Currently using default 0000';
+          document.getElementById('vs-erase-confirm').classList.add('hidden');
+          document.getElementById('vault-settings-modal').classList.remove('hidden');
+        };
+        document.getElementById('btn-vs-close').onclick = () => document.getElementById('vault-settings-modal').classList.add('hidden');
+        document.getElementById('vault-settings-modal').onclick = (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden'); };
+        document.getElementById('vs-autolock-switch').onclick = () => updateSettings({ autoLockOnHide: !settings.autoLockOnHide });
+
+        document.getElementById('vs-pin-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const p1 = document.getElementById('vs-new-pin').value.replace(/\D/g, '');
+          const p2 = document.getElementById('vs-confirm-pin').value.replace(/\D/g, '');
+          const msgEl = document.getElementById('vs-pin-msg');
+          if (!/^\d{4,6}$/.test(p1)) { msgEl.textContent = 'Use 4 to 6 digits.'; return; }
+          if (p1 !== p2) { msgEl.textContent = 'Passcodes do not match.'; return; }
+          const h = await hashPin(p1);
+          updateSettings({ pinHash: h, pinConfigured: true, hideOnboardingHint: true });
+          document.getElementById('vs-new-pin').value = '';
+          document.getElementById('vs-confirm-pin').value = '';
+          msgEl.textContent = 'Passcode updated.';
+        };
+
+        document.getElementById('btn-vs-erase-ask').onclick = () => document.getElementById('vs-erase-confirm').classList.remove('hidden');
+        document.getElementById('btn-vs-erase-cancel').onclick = () => document.getElementById('vs-erase-confirm').classList.add('hidden');
+        document.getElementById('btn-vs-erase-confirm').onclick = async () => {
+          await clearAllVaultData();
+          document.getElementById('vs-erase-confirm').classList.add('hidden');
+          document.getElementById('vault-settings-modal').classList.add('hidden');
+          await refreshVault();
+        };
+
+        // Keyboard support for Mac
+        window.addEventListener('keydown', (e) => {
+          if (!document.getElementById('pin-modal').classList.contains('hidden')) {
+            if (e.key >= '0' && e.key <= '9' && pinDigits.length < 6) {
+              pinDigits += e.key; renderPinDots(false); checkPinSubmit(false);
+            } else if (e.key === 'Backspace') {
+              pinDigits = pinDigits.slice(0, -1); renderPinDots(false);
+            } else if (e.key === 'Enter') {
+              checkPinSubmit(true);
+            } else if (e.key === 'Escape') {
+              closePinModal();
+            }
+            return;
+          }
+
+          if (!lbEl.classList.contains('hidden')) {
+            if (e.key === 'Escape') closeLightbox();
+            else if (e.key === 'ArrowLeft' && lbIndex > 0) { const v = lbSlide.querySelector('video'); if (v && !v.paused) v.pause(); lbIndex--; renderLightboxSlide(); }
+            else if (e.key === 'ArrowRight' && lbIndex < getFilteredItems().length - 1) { const v = lbSlide.querySelector('video'); if (v && !v.paused) v.pause(); lbIndex++; renderLightboxSlide(); }
+            return;
+          }
+
+          if (appMode === 'game' && game.status === 'PLAYING') {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') game.aimAngle = Math.max(-Math.PI + 0.22, game.aimAngle - 0.07);
+            else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') game.aimAngle = Math.min(-0.22, game.aimAngle + 0.07);
+            else if ((e.key === ' ' || e.key === 'Enter') && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); fireBall(); }
+            else if (e.key === 's' || e.key === 'S') swapBalls();
+          }
+        });
+
+        // Auto-lock on backgrounding
+        document.addEventListener('visibilitychange', () => {
+          if (settings.autoLockOnHide && document.visibilityState === 'hidden' && appMode === 'vault') {
+            lockVault();
+            closePinModal();
+          }
+        });
+      }
+
+      /* ================= BOOT ================= */
+      applyTheme(settings.theme);
+      applyDynamicIcon(settings.appIcon);
+      initStaticUI();
+      syncHeaderUI();
+      startNewGame(1, false);
+      requestAnimationFrame(gameLoop);
+    })();
+  </script>
+</body>
+</html>
